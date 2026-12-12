@@ -540,10 +540,10 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     <section class="card"><p class="section-label">長線歷史統計</p><h2 class="card-title">持有期間正報酬比例</h2>
       <div style="overflow-x:auto"><table><thead><tr><th>期間</th><th>不重疊／逐日樣本</th><th>正報酬比例</th><th>Wilson 95%</th><th>平均／中位數</th><th>10%～90%</th></tr></thead>
       <tbody id="weeklyRows"><tr><td colspan="6">載入中…</td></tr></tbody></table></div>
-      <p class="small">逐日觀察彼此重疊、不可視為獨立樣本；歷史統計不代表未來機率。</p></section>
+      <p class="small">逐日觀察彼此重疊、不可視為獨立樣本；歷史統計不代表未來機率。加權指數為價格指數、不含股息，長期正報酬比例系統性低估含息總報酬。</p></section>
     <div class="grid2">
-      <section class="card"><p class="section-label">長線模型研究估計</p><h2 class="card-title">1／3／6 個月</h2>
-        <div id="weeklyModelRows"><p class="small">載入中…</p></div><p class="small">研究候選未取代正式模型，不是買賣指示。</p></section>
+      <section class="card"><p class="section-label">長線模型 · 研究中／參考性未驗證</p><h2 class="card-title">1／3／6 個月 <span class="badge pending">研究中</span></h2>
+        <div id="weeklyModelRows"><p class="small">載入中…</p></div><p class="small">Phase A/B 驗證：長線機率未打敗歷史基準率（Brier skill 全負、63／126 日排序反向），參考性未驗證——不給燈號、不作方向判讀，不是買賣指示。請以左側歷史統計為主要參考。</p></section>
       <section class="card"><p class="section-label">目前表現最佳的測試模型</p><h2 class="card-title">同日期 OOS 比較</h2>
         <div id="researchRows"><p class="small">載入中…</p></div></section>
     </div>
@@ -565,17 +565,17 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
         <p class="small tnum" id="stockChange" style="font-size:15px"></p>
         <div id="stockQuoteRows" style="margin-top:8px"></div><div id="stockModelRows" style="margin-top:8px"></div>
         <div class="hero-side">
-          <div class="lamp-row"><span class="lamp strong" id="stockLampDot"></span><span id="stockLampText">—</span></div>
+          <div class="lamp-row"><span class="lamp weak" id="stockLampDot" style="display:none" aria-hidden="true"></span><span id="stockLampText">個股訊號：研究中／參考性未驗證（不顯示燈號）</span></div>
           <div class="meter"><i id="stockProbBar" style="width:0%"></i></div>
           <div class="small tnum" id="stockProbText" style="margin:0"></div>
           <p class="reason" id="stockReason" style="margin-top:12px"></p>
         </div>
         <div id="stockIndexRows" style="margin-top:8px"></div>
-        <p class="small">個股盤中訊號後端未產出，燈號不顯示；下方為既有中長期研究模型（1／3／6 個月），未驗證前僅供參考。</p>
+        <p class="small">個股盤中訊號後端未產出；中長期模型（1／3／6 個月）經 Phase A/B 驗證未打敗歷史基準率（機率校準失準、強訊號不如全買），標示研究中／參考性未驗證，不給燈號。歷史正報酬比例可作基準參考。</p>
       </section>
     </div>
-    <section class="card" style="margin-top:16px"><p class="section-label">個股／ETF 中長期研究</p><h2 class="card-title">查詢與研究估計</h2>
-      <p class="small">支援純數字及英數混合代號（2330、0050、006208、00679B，不限四位數）；後端仍支援：10 年日線、Beta、20 日動能、60 日波動、1／3／6 個月正報酬機率（校準後）與研究分類、近期趨勢訊號、歷史 1／3／6 個月統計、財報參考（ETF 不顯示財報）。上方搜尋即查詢入口，經 /api/stock/jobs 非同步查詢。</p></section>
+    <section class="card" style="margin-top:16px"><p class="section-label">個股／ETF 中長期研究 · 研究中／參考性未驗證</p><h2 class="card-title">查詢與研究估計 <span class="badge pending">研究中</span></h2>
+      <p class="small">支援純數字及英數混合代號（2330、0050、006208、00679B，不限四位數）；後端仍支援：10 年日線、Beta、20 日動能、60 日波動、1／3／6 個月正報酬機率（研究中／參考性未驗證、不給燈號分類）、近期趨勢訊號、歷史 1／3／6 個月統計、財報參考（ETF 不顯示財報）。上方搜尋即查詢入口，經 /api/stock/jobs 非同步查詢。</p></section>
   </div><!-- /view-stock-close -->
 
   <div class="view" id="view-settings" hidden><div class="stack" style="margin-top:0">
@@ -741,8 +741,8 @@ async function loadWeekly(){
   $("weeklyRows").innerHTML=keys.map(([k,label])=>{const x=hh[k];
    return x?`<tr><td>${label}</td><td>${x.n??"—"}／${x.overlap_n??"—"}</td><td>${num(x.positive_rate,1)}%</td><td>${x.positive_rate_ci95?num(x.positive_rate_ci95[0],1)+"～"+num(x.positive_rate_ci95[1],1)+"%":"—"}</td><td>${pct(x.mean)}／${pct(x.median)}</td><td>${pct(x.p10,1)}～${pct(x.p90,1)}</td></tr>`
    :`<tr><td>${label}</td><td colspan="5">待串接</td></tr>`}).join("");
-  $("weeklyModelRows").innerHTML=row("長線分桶",w.bucket||"—")+row("上漲機率",w.prob_up==null?"—":Math.round(w.prob_up*100)+"%")
-   +row("歷史方向準確率",num(w.direction_acc,1)+"%")+row("樣本",w.days??"—")+row("資料日期",w.asof||"—");
+  $("weeklyModelRows").innerHTML=row("驗證狀態","研究中／參考性未驗證（不給燈號）")+row("研究模型上漲機率（未驗證）",w.prob_up==null?"—":Math.round(w.prob_up*100)+"%")
+   +row("歷史方向準確率（研究期）",num(w.direction_acc,1)+"%")+row("樣本",w.days??"—")+row("資料日期",w.asof||"—");
  }catch(e){$("weeklyRows").innerHTML='<tr><td colspan="6">長線資料暫時無法取得</td></tr>'}
 }
 async function loadNews(){
@@ -802,15 +802,15 @@ function renderStock(r){
  $("stockChange").textContent=iq.available?("盤中漲跌 "+pct(iq.change_percent)+" · "+(iq.updated_at||iq.trade_time||"")):"最新收盤（盤中報價待串接）";
  $("stockQuoteRows").innerHTML=row("Beta",num(r.beta))+row("20 日動能",pct(r.mom20,1))+row("60 日波動（年化）",num(r.vol60,1)+"%")
   +row("歷史樣本",(r.history_sessions??"—")+" 日");
- $("stockLampText").textContent="個股盤中訊號：未產出（不顯示燈號）";$("stockLampDot").className="lamp weak";
+ $("stockLampText").textContent="個股訊號：研究中／參考性未驗證（不顯示燈號）";$("stockLampDot").style.display="none";
  $("stockProbBar").style.width="0%";$("stockProbText").textContent="盤中上漲機率：待串接";
  const hz=r.long_term_model?.horizons||{},hist=r.historical_horizons||{};
  $("stockModelRows").innerHTML=["1m","3m","6m"].map(k=>{const x=hz[k]||{},h=hist[k]||{};
-  return row(k+" 正報酬機率（研究）",x.estimated_positive_return_probability_pct==null?"資料不足／待串接":num(x.estimated_positive_return_probability_pct,1)+"%")
+  return row(k+" 正報酬機率（研究中・未驗證）",x.estimated_positive_return_probability_pct==null?"資料不足／待串接":num(x.estimated_positive_return_probability_pct,1)+"%")
    +row(k+" 歷史正報酬比例",h.positive_pct==null?"—":num(h.positive_pct,1)+"%（n="+(h.n??"—")+"）")}).join("")
   +(r.fundamentals||[]).map(f=>row(f.item,f.value)).join("");
  $("stockIndexRows").innerHTML=row("與指數關係","Beta "+num(r.beta));
- $("stockReason").textContent="中長期研究估計未取代正式模型，不是買賣指示。";
+ $("stockReason").textContent="研究中／參考性未驗證：Phase A/B 顯示個股機率未打敗歷史基準率（校準失準、強訊號不如全買），不給燈號、不是買賣指示；請以歷史正報酬比例為主要參考。";
 }
 async function queryStock(code){
  code=String(code||"").trim().toUpperCase();if(!code)return;
