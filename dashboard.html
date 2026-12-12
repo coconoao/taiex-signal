@@ -813,18 +813,25 @@ function renderWatch(filter=""){
   :'<p class="small">輸入代號按 Enter 查詢並加入自選。</p>';
  document.querySelectorAll(".stock-row").forEach(b=>b.addEventListener("click",()=>queryStock(b.dataset.code)));
 }
+function clearStock(){
+ /* 查詢中/失敗先清上一檔結果，避免舊 Beta 等數字掛在新代號底下誤導 */
+ $("stockPrice").textContent="—";$("stockChange").textContent="";
+ $("stockQuoteRows").innerHTML="";$("stockModelRows").innerHTML="";$("stockIndexRows").innerHTML="";
+ $("stockProbBar").style.width="0%";$("stockProbText").textContent="";
+}
 function renderStock(r){
  $("stockTitle").textContent=(r.code||"")+" · "+(r.asset_type||"個股")+" · 資料 "+(r.asof||"—");
  const iq=r.intraday_quote||{};
  $("stockPrice").textContent=num(iq.price??r.last,2);
  $("stockChange").textContent=iq.available?("盤中漲跌 "+pct(iq.change_percent)+" · "+(iq.updated_at||iq.trade_time||"")):"最新收盤（盤中報價待串接）";
  $("stockQuoteRows").innerHTML=row("Beta",num(r.beta))+row("20 日動能",pct(r.mom20,1))+row("60 日波動（年化）",r.vol60==null?"—":num(r.vol60,1)+"%")
-  +row("歷史樣本",(r.history_sessions??"—")+" 日");
+  +row("歷史樣本",(r.history_sessions??"—")+" 日"+(r.history_start?"（自 "+r.history_start+"）":""))
+  +(r.data_source?row("資料來源",r.data_source):"");
  $("stockLampText").textContent="個股訊號：研究中／參考性未驗證（不顯示燈號）";$("stockLampDot").style.display="none";
  $("stockProbBar").style.width="0%";$("stockProbText").textContent="盤中上漲機率：待串接";
  const hz=r.long_term_model?.horizons||{},hist=r.historical_horizons||{};
  $("stockModelRows").innerHTML=["1m","3m","6m"].map(k=>{const x=hz[k]||{},h=hist[k]||{};
-  return row(k+" 正報酬機率（研究中・未驗證）",x.estimated_positive_return_probability_pct==null?"資料不足／待串接":num(x.estimated_positive_return_probability_pct,1)+"%")
+  return row(k+" 正報酬機率（研究中・未驗證）",x.estimated_positive_return_probability_pct==null?("歷史不足（"+(r.history_sessions??"—")+" 日），機率待累積"):num(x.estimated_positive_return_probability_pct,1)+"%")
    +row(k+" 歷史正報酬比例",h.positive_pct==null?"—":num(h.positive_pct,1)+"%（n="+(h.n??"—")+"）")}).join("")
   +(r.fundamentals||[]).map(f=>row(f.item,f.value)).join("");
  $("stockIndexRows").innerHTML=row("與指數關係","Beta "+num(r.beta));
@@ -833,7 +840,7 @@ function renderStock(r){
 async function queryStock(code){
  code=String(code||"").trim().toUpperCase();if(!code)return;
  if(!watch.includes(code)){watch.unshift(code);watch=watch.slice(0,20);localStorage.setItem("taiex_watchlist",JSON.stringify(watch));renderWatch()}
- $("stockTitle").textContent=code+" 查詢中…";
+ clearStock();$("stockReason").textContent="";$("stockTitle").textContent=code+" 查詢中…";
  try{
   const job=await postJSON("/api/stock/jobs",{code});
   for(let i=0;i<180;i++){
@@ -844,7 +851,7 @@ async function queryStock(code){
    $("stockTitle").textContent=code+" "+({starting:"啟動中",queued:"排隊中",running:"分析中"}[d.state]||d.state)+"…";
   }
   throw new Error("查詢逾時，請稍後再試");
- }catch(e){$("stockTitle").textContent=code+" 查詢失敗";$("stockReason").textContent=e.message}
+ }catch(e){clearStock();$("stockTitle").textContent=code+" 查詢失敗";$("stockReason").textContent="失敗原因："+e.message+"（可稍後重試；新上市標的歷史不足時會顯示基本資料與歷史樣本）"}
 }
 $("stockSearch").addEventListener("input",e=>renderWatch(e.target.value.trim().toUpperCase()));
 $("stockSearch").addEventListener("keydown",e=>{if(e.key==="Enter")queryStock(e.target.value)});

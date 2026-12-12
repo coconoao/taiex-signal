@@ -38,6 +38,44 @@ def _hist(yf, sym):
     )
 
 
+def _hist_finmind(code):
+    """Yahoo 失敗或歷史太短時的備援：FinMind TaiwanStockPrice（未還原收盤）。
+
+    7765（2025-09-08 上市，興櫃自 2024-08-20）與 00407A（2026-06-24 上市）
+    在 Yahoo .TW 都有資料，但 Render 出口 IP 遇 Yahoo 限流時整檔查詢失敗；
+    FinMind 公開額度可回同等長度歷史。未還原價僅作備援並在結果標示來源。
+    """
+    import datetime as dt
+    import urllib.parse
+    import urllib.request
+
+    end = dt.date.today()
+    start = end - dt.timedelta(days=3653)
+    query = urllib.parse.urlencode({
+        "dataset": "TaiwanStockPrice", "data_id": code,
+        "start_date": start.isoformat(), "end_date": end.isoformat(),
+    })
+    req = urllib.request.Request(
+        "https://api.finmindtrade.com/api/v4/data?" + query,
+        headers={"User-Agent": "taiex-signal/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    rows = payload.get("data") or []
+    if not rows:
+        raise RuntimeError(f"FinMind 查無 {code} 行情")
+    frame = pd.DataFrame(rows)
+    frame.index = pd.to_datetime(frame["date"]).dt.normalize()
+    out = pd.DataFrame({
+        "Close": pd.to_numeric(frame["close"], errors="coerce"),
+        "Volume": pd.to_numeric(frame.get("Trading_Volume"), errors="coerce"),
+    }).dropna(subset=["Close"])
+    out = out[~out.index.duplicated(keep="last")].sort_index()
+    if out.empty:
+        raise RuntimeError(f"FinMind {code} 行情為空")
+    return out
+
+
 def fundamentals(t):
     out, info = [], {}
     try:
@@ -106,7 +144,10 @@ def analyze(code):
     if not code or not code[0].isdigit() or not code.isalnum() or len(code) > 12:
         raise ValueError("請輸入台股代號，例如 2330、0050 或 00679B")
 
+    # 上市 .TW、上櫃 .TWO 都試，保留最長的一份；舊版只要 .TW 回傳 <60 日
+    # 就丟棄、.TWO 又失敗時整檔報錯，新上市標的因此跑不出來。
     stock_data = sym = None
+    data_source = None
     errors = []
     for suffix in (".TW", ".TWO"):
         try:
@@ -114,13 +155,22 @@ def analyze(code):
         except RuntimeError as exc:
             errors.append(str(exc))
             continue
-        # 新上市標的可能沒有完整十年資料；至少保留 60 個交易日供基本歷史摘要。
+        if stock_data is None or len(history) > len(stock_data):
+            stock_data, sym, data_source = history, code + suffix, "Yahoo Finance（還原價）"
         if len(history) >= 60:
-            stock_data, sym = history, code + suffix
             break
-    if stock_data is None:
+    if stock_data is None or len(stock_data) < 60:
+        # Yahoo 限流（Render 共用出口 IP 常見）或歷史太短：改 FinMind 備援。
+        try:
+            fallback = _hist_finmind(code)
+            if stock_data is None or len(fallback) > len(stock_data):
+                stock_data, sym = fallback, code
+                data_source = "FinMind（未還原收盤，Yahoo 備援）"
+        except Exception as exc:
+            errors.append(f"FinMind 備援失敗：{exc}")
+    if stock_data is None or len(stock_data) < 2:
         detail = "；".join(errors)
-        raise ValueError(f"找不到 {code} 的足夠歷史行情，請確認代號或稍後重試。{detail}")
+        raise ValueError(f"找不到 {code} 的歷史行情，請確認代號或稍後重試。{detail}")
 
     import os
     if os.path.exists("signals.json"):
@@ -132,7 +182,10 @@ def analyze(code):
             raise ValueError("行情資料檔案格式錯誤，請重新更新行情與訊號。")
 
     px = stock_data["Close"].dropna()
-    mk = _hist(yf, "^TWII")["Close"].dropna()
+    try:
+        mk = _hist(yf, "^TWII")["Close"].dropna()
+    except Exception:
+        mk = pd.Series(dtype=float)  # 大盤抓不到時 Beta 留空，不整檔失敗
     f5 = px.shift(-5) / px - 1
 
     def summarize(values):
@@ -151,24 +204,38 @@ def analyze(code):
     returns = pd.concat(
         [px.pct_change(), mk.pct_change()], axis=1, keys=["s", "m"]
     ).dropna().tail(252)
-    if len(returns) < 30:
-        raise ValueError("此標的與加權指數的共同歷史資料不足 30 個交易日，暫時無法計算 Beta。")
-    market_var = float(returns["m"].var())
-    if not np.isfinite(market_var) or market_var <= 0:
-        raise ValueError("無法計算 Beta：大盤報酬資料不足或變異數為零。")
-    beta = round(float(returns["s"].cov(returns["m"]) / market_var), 2)
+    # 短歷史（新上市）Beta 留空顯示「資料不足」，不要整檔查詢失敗。
+    beta = None
+    if len(returns) >= 30:
+        market_var = float(returns["m"].var())
+        if np.isfinite(market_var) and market_var > 0:
+            value = float(returns["s"].cov(returns["m"]) / market_var)
+            beta = round(value, 2) if np.isfinite(value) else None
 
-    ticker = yf.Ticker(sym)
+    ticker = yf.Ticker(sym if sym != code else code + ".TW")
     try:
         quote_type = (ticker.info or {}).get("quoteType", "")
     except Exception:
         quote_type = ""
-    asset_type = "ETF" if str(quote_type).upper() == "ETF" else "股票"
+    if str(quote_type).upper() == "ETF" or (sym == code and code.startswith("00")):
+        asset_type = "ETF"
+    else:
+        asset_type = "股票"
 
-    import stock_model_research
-    long_term = stock_model_research.analyze(
-        px, mk, stock_data["Volume"] if "Volume" in stock_data else None
-    )
+    try:
+        import stock_model_research
+        long_term = stock_model_research.analyze(
+            px, mk, stock_data["Volume"] if "Volume" in stock_data else None
+        )
+    except Exception:
+        # 中長期模型跑不出來（歷史太短等）只降級該區塊，基本資料照常回傳。
+        long_term = {
+            "history_sessions": int(len(px)),
+            "horizons": {name: {"status": "insufficient",
+                                "note": "歷史樣本不足，中長期機率待累積。"}
+                         for name in ("1m", "3m", "6m")},
+            "recent_signals": {},
+        }
     historical_horizons = {
         "1m": _historical_horizon_summary(px, 21),
         "3m": _historical_horizon_summary(px, 63),
@@ -188,8 +255,11 @@ def analyze(code):
         "stock_expected": stock_expected,
         "historical_horizons": historical_horizons,
         "long_term_model": long_term,
-        "mom20": round(float(px.iloc[-1] / px.iloc[-21] - 1) * 100, 1),
-        "vol60": round(float(px.pct_change().tail(60).std() * np.sqrt(252)) * 100, 1),
+        "data_source": data_source,
+        "mom20": (round(float(px.iloc[-1] / px.iloc[-21] - 1) * 100, 1)
+                  if len(px) >= 21 else None),
+        "vol60": (round(float(px.pct_change().tail(60).std() * np.sqrt(252)) * 100, 1)
+                  if px.pct_change().tail(60).count() >= 20 else None),
         "fundamentals": [] if asset_type == "ETF" else fundamentals(ticker),
     }
 
