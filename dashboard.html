@@ -213,8 +213,24 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.12;margin:
 .sub{color:var(--secondary-label);font-size:15px;margin:0 0 14px}
 .header-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .dashboard{display:grid;grid-template-columns:1fr;gap:16px}
-.area-hero{order:1}.area-horizons{order:2}.area-intraday{order:3}
-.area-shadow{order:4}.area-history{order:5}
+.area-hero{order:1}.area-analyst{order:2}.area-horizons{order:3}
+.area-intraday{order:4}.area-shadow{order:5}.area-history{order:6}
+/* analyst brief: collapsed one-line summary under the main signal */
+.analyst-card{padding-top:6px;padding-bottom:6px}
+.analyst-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+.analyst-title{font-size:17px;font-weight:600}
+.analyst-meta{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px;
+  font-size:15px;font-weight:500;color:var(--secondary-label)}
+.analyst-meta .dir{font-weight:700}
+.event-dot{width:9px;height:9px;border-radius:50%;background:var(--tertiary-label);flex:none}
+.event-dot.red{background:var(--up)}.event-dot.yellow{background:var(--flat)}
+.event-dot.green{background:var(--down)}
+.analyst-detail{border-top:1px solid var(--separator);margin-top:2px;padding-bottom:8px}
+.a-group{padding:12px 0;border-bottom:1px solid var(--separator)}
+.a-group:last-of-type{border-bottom:0}
+.a-group h3{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--secondary-label);margin:0 0 6px}
+.a-group ul{margin:0;padding-left:1.15em}
+.a-group li,.a-group p{font-size:15px;line-height:1.6;margin:2px 0}
 .horizons-grid{display:grid;grid-template-columns:1fr;gap:12px}
 .horizon{
   background:var(--card);border:1px solid var(--separator);border-radius:20px;
@@ -233,8 +249,9 @@ th:nth-child(3),td:nth-child(3){display:none}   /* drop model col on phone */
 @media (min-width:761px) and (max-width:1023px){
   main{max-width:900px;padding-left:24px;padding-right:24px}
   .dashboard{grid-template-columns:1fr 1fr;gap:18px}
-  .area-hero,.area-horizons,.area-shadow{grid-column:1/-1}
-  .area-intraday{order:3}.area-history{order:4}.area-shadow{order:5}
+  .area-hero,.area-analyst,.area-horizons,.area-shadow{grid-column:1/-1}
+  .area-analyst{order:2}.area-horizons{order:3}
+  .area-intraday{order:4}.area-history{order:5}.area-shadow{order:6}
   .horizons-grid{grid-template-columns:repeat(3,1fr)}
   .horizon{display:block}
   .horizon p{text-align:left}
@@ -266,11 +283,14 @@ th:nth-child(3),td:nth-child(3){display:none}   /* drop model col on phone */
     grid-template-columns:minmax(0,7fr) minmax(0,5fr);
     grid-template-areas:
       "hero intraday"
+      "analyst analyst"
       "horizons horizons"
       "shadow history";
     gap:20px;align-items:start;
   }
   .area-hero{grid-area:hero}.area-intraday{grid-area:intraday}
+  .area-analyst{grid-area:analyst}
+  .analyst-card{padding-top:8px;padding-bottom:8px}
   .area-horizons{grid-area:horizons}.area-shadow{grid-area:shadow}
   .area-history{grid-area:history}
   .card{padding:26px 28px}
@@ -452,11 +472,13 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     </section>
 
 
-    <!-- 分析師簡報（analyst.json；證據層+判斷層，缺席明示不假造） -->
-    <section class="card" aria-label="分析師簡報">
-      <p class="section-label">分析師簡報 · 盤前</p>
-      <div id="analystRows"><p class="small">分析師簡報載入中…</p></div>
-      <p class="small">證據層由雲端排程彙整；判斷層由分析師 AI 補裁決與失效條件。可信度低或資料缺失時不給方向。</p>
+    <!-- 分析師簡報（analyst.json）：掛主訊號正下方，預設收縮一行摘要，點開看證據/辯論/失效條件 -->
+    <section class="card area-analyst analyst-card" aria-label="分析師簡報">
+      <details id="analystDetails">
+        <summary><span class="analyst-summary"><span class="analyst-title">分析師簡報</span><span class="analyst-meta" id="analystSummary">載入中…</span></span><span class="hint"></span></summary>
+        <div id="analystRows" class="analyst-detail"><p class="small">分析師簡報載入中…</p></div>
+        <p class="small">證據層由雲端排程彙整；判斷層由分析師 AI 補裁決與失效條件。可信度低或資料缺失時不給方向。</p>
+      </details>
     </section>
 
     <!-- 盤中修正（桌機在主訊號右側；手機排在三期卡之後） -->
@@ -732,23 +754,32 @@ async function loadNews(){
 }
 
 async function loadAnalyst(){
+ const group=(title,items)=>{items=(items||[]).filter(Boolean);return items.length?
+  `<div class="a-group"><h3>${esc(title)}</h3><ul>${items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""};
  try{const a=await getJSON("analyst.json");const ev=a.evidence||{},j=a.judgment||{};
-  const light=a.event_light||{};const lamp=light.light==="red"?"🔴 事件紅燈":light.light==="yellow"?"🟡 事件黃燈":light.light==="green"?"🟢 事件綠燈":"事件燈號未知";
+  const light=a.event_light||{};
+  const lamp={red:"事件紅燈",yellow:"事件黃燈",green:"事件綠燈"}[light.light]||"事件燈號未知";
   const cred={low:"低",medium:"中",high:"高"}[a.credibility]||a.credibility||"—";
   const status={evidence_only:"證據層（判斷層待補）",analyst_judgment:"分析師判斷",unavailable:"資料不足，不給方向"}[a.status]||a.status;
+  const dir=a.direction||"不給方向";
+  const dirCls=dir.includes("多")?"up":dir.includes("空")?"down":"flat";
+  // 收縮摘要：一行看完方向 / 可信度 / 事件燈號
+  $("analystSummary").innerHTML=`<span class="dir ${dirCls}">${esc(dir)}</span><span>可信度 ${esc(cred)}</span>`
+   +`<span class="analyst-meta"><span class="event-dot ${esc(light.light||"")}" aria-hidden="true"></span>${esc(lamp)}</span>`;
+  const bull=(ev.bull||[]).map(e=>e.note),bear=(ev.bear||[]).map(e=>e.note);
+  const rebut=a.debate?.rebuttals?[...(a.debate.rebuttals.bull_rebuts_bear||[]),...(a.debate.rebuttals.bear_rebuts_bull||[])]:[];
   $("analystRows").innerHTML=
-   row("方向",a.direction||"—")+row("可信度",cred)+row("狀態",status)
-   +row("事件燈號",lamp+((light.events||[]).length?"："+light.events.map(e=>e.event_date+" "+e.title).join("；"):""))
-   +((ev.bull||[]).length?row("多方證據",ev.bull.map(e=>e.note).join("；")):"")
-   +((ev.bear||[]).length?row("空方證據",ev.bear.map(e=>e.note).join("；")):"")
-   +(j.verdict?row("分析師裁決",j.verdict):"")
-   +(a.debate?row("多空辯論","多方 "+num(a.debate.bull?.score,2)+" vs 空方 "+num(a.debate.bear?.score,2)+" · 衝突比 "+num(a.debate.judge?.conflict_ratio,2)):"")
-   +(a.debate?.rebuttals?row("辯論反駁",[...(a.debate.rebuttals.bull_rebuts_bear||[]),...(a.debate.rebuttals.bear_rebuts_bull||[])].join("；")):"")
-   +(a.debate?.judge?row("裁判整合",(a.debate.judge.direction||"不給方向")+" · 收縮後 "+(a.debate.judge.adjusted_return_pct==null?"—":num(a.debate.judge.adjusted_return_pct,2)+"%")+" · 部位×"+num(a.debate.judge.position_size_mult,2)):"")
-   +(((j.invalidation||a.invalidation||[]).length)?row("失效條件",(j.invalidation||a.invalidation).join("；")):row("失效條件","待判斷層填寫（不假造門檻）"))
-   +((a.credibility_reasons||[]).length?row("可信度說明",a.credibility_reasons.join("；")):"")
-   +row("簡報日期",(a.origin_date||"—")+" · 產出 "+(a.generated_at||"—"));
- }catch(e){$("analystRows").innerHTML='<p class="small">分析師簡報待串接（analyst.json 尚未發布）。</p>'}
+   group("多方證據",bull)+group("空方證據",bear)
+   +((!bull.length&&!bear.length)?group("證據",["證據不足，不給方向"]):"")
+   +group("分析師裁決",[j.verdict,status].filter(Boolean))
+   +(a.debate?group("多空辯論",["多方 "+num(a.debate.bull?.score,2)+" vs 空方 "+num(a.debate.bear?.score,2)+" · 衝突比 "+num(a.debate.judge?.conflict_ratio,2),...rebut]):"")
+   +(a.debate?.judge?group("裁判整合",[(a.debate.judge.direction||"不給方向")+" · 收縮後 "+(a.debate.judge.adjusted_return_pct==null?"—":num(a.debate.judge.adjusted_return_pct,2)+"%")+" · 部位×"+num(a.debate.judge.position_size_mult,2)]):"")
+   +group("事件燈號",[lamp,...(light.events||[]).map(e=>e.event_date+" "+e.title)])
+   +group("失效條件",(j.invalidation||a.invalidation||[]).length?(j.invalidation||a.invalidation):["待判斷層填寫（不假造門檻）"])
+   +group("可信度說明",a.credibility_reasons||[])
+   +`<p class="small">簡報日期 ${esc(a.origin_date||"—")} · 產出 ${esc(a.generated_at||"—")}</p>`;
+ }catch(e){$("analystSummary").textContent="待串接";
+  $("analystRows").innerHTML='<p class="small">分析師簡報待串接（analyst.json 尚未發布）。</p>'}
 }
 async function loadAll(){
  try{renderSignals(await getJSON("signals.json"))}
