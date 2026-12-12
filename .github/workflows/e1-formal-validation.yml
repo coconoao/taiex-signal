@@ -1,0 +1,69 @@
+name: E1 formal-data validation (manual, read-only)
+
+# Draft on feat/price-layer-direct-ridge. Manual trigger only: running this
+# requires explicit authorization (it reads production Supabase cache via
+# the existing repository secrets; it never writes to Supabase).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e1-formal-validation
+  cancel-in-progress: false
+
+jobs:
+  e1-dev-rerun:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Fetch production CSV cache (Supabase GET only, no writes)
+        env:
+          TAIEX_STORAGE: supabase
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python - <<'PY'
+          import urllib.parse
+          from pathlib import Path
+          import storage
+
+          names = ("market_history.csv", "chips.csv", "margin.csv", "futures.csv")
+          if not storage.enabled():
+              raise SystemExit("Supabase read-only cache unavailable")
+          query = urllib.parse.urlencode(
+              {"select": "key,content,updated_at",
+               "key": "in.(" + ",".join(names) + ")"})
+          rows = storage._request("GET", storage.TABLE + "?" + query)
+          cache = Path("/tmp/taiex-e1-cache")
+          cache.mkdir(parents=True, exist_ok=True)
+          found = {}
+          for row in rows:
+              if row.get("key") in names and isinstance(row.get("content"), str):
+                  (cache / row["key"]).write_text(row["content"], encoding="utf-8")
+                  found[row["key"]] = row.get("updated_at")
+          missing = sorted(set(names) - set(found))
+          if missing:
+              raise SystemExit("Missing production CSVs: " + ", ".join(missing))
+          print("Fetched (updated_at):", found)
+          PY
+      - name: Run E1 dev re-run on frozen production snapshot (holdout sealed)
+        env:
+          E1_DATA_DIR: /tmp/taiex-e1-cache
+          E1_REPORT_PATH: e1-formal-validation.json
+        run: python research_e1_formal_validation.py
+      - name: Upload E1 formal validation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e1-formal-validation
+          path: e1-formal-validation.json
+          if-no-files-found: ignore
+          retention-days: 30
