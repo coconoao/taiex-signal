@@ -103,10 +103,19 @@ def analyze(code):
     px = stock_data["Close"].dropna()
     raw_px = stock_data["RawClose"].dropna()
     volume = stock_data["Volume"].reindex(px.index)
-    mk = _timed_stage(
-        "taiex_history", tw_market_data.load_taiex_history,
-        years=HISTORY_YEARS,
-    ).dropna()
+    # Benchmark failure must not kill the whole query (7765: stock history
+    # loaded but the 49-month official TAIEX fetch was rate-limited).
+    # Degrade to beta=None / research insufficient instead.
+    try:
+        mk = _timed_stage(
+            "taiex_history", tw_market_data.load_taiex_history,
+            years=HISTORY_YEARS,
+        ).dropna()
+    except Exception as exc:
+        print("[stock-analysis] taiex_history unavailable diagnostic="
+              + str(getattr(exc, "diagnostic_code", type(exc).__name__)),
+              flush=True)
+        mk = pd.Series(dtype=float)
 
     f5 = px.shift(-5) / px - 1
 
@@ -123,22 +132,32 @@ def analyze(code):
         }
 
     stock_expected = summarize(f5)
-    returns = pd.concat(
-        [px.pct_change(), mk.pct_change()], axis=1, keys=["s", "m"]
-    ).dropna().tail(252)
-    if len(returns) < 30:
-        raise ValueError("此標的與加權指數的共同歷史資料不足 30 個交易日，暫時無法計算 Beta。")
-    market_var = float(returns["m"].var())
-    if not np.isfinite(market_var) or market_var <= 0:
-        raise ValueError("無法計算 Beta：大盤報酬資料不足或變異數為零。")
-    beta = round(float(returns["s"].cov(returns["m"]) / market_var), 2)
+    beta = None
+    if len(mk) >= 30:
+        returns = pd.concat(
+            [px.pct_change(), mk.pct_change()], axis=1, keys=["s", "m"]
+        ).dropna().tail(252)
+        if len(returns) >= 30:
+            market_var = float(returns["m"].var())
+            if np.isfinite(market_var) and market_var > 0:
+                beta = round(float(returns["s"].cov(returns["m"]) / market_var), 2)
 
     asset_type = "ETF" if code.startswith(("00", "01", "02")) else "股票"
 
-    import stock_model_research
-    long_term = _timed_stage(
-        "research_model", stock_model_research.analyze, px, mk, volume
-    )
+    if len(mk) >= 252:
+        import stock_model_research
+        long_term = _timed_stage(
+            "research_model", stock_model_research.analyze, px, mk, volume
+        )
+    else:
+        long_term = {
+            "horizons": {
+                key: {"status": "insufficient",
+                      "note": "加權指數基準資料暫時無法取得，機率待累積。"}
+                for key in ("1m", "3m", "6m")
+            },
+            "disclaimer": "研究用途；不構成投資建議或交易指示。",
+        }
     historical_horizons = {
         "1m": _historical_horizon_summary(px, 21),
         "3m": _historical_horizon_summary(px, 63),

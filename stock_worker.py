@@ -24,7 +24,7 @@ _JOBS = {}
 _JOB_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="stock-analysis")
 DIAGNOSTICS_UI_ENABLED = os.environ.get("STAGING_DIAGNOSTICS_UI", "").lower() == "true"
 _SAFE_DIAGNOSTIC = re.compile(
-    r"(?:no_recent_history|insufficient_history|fallback_no_data|"
+    r"(?:no_recent_history|insufficient_history|fallback_no_data|validation_error|"
     r"(?:finmind|fugle|yahoo)_(?:http_\d{3}|timeout|request_error|no_data|no_key|quota|invalid_shape)|"
     r"provider_invalid_json_shape|provider_error|"
     r"(?:twse|tpex)_(?:http_\d{3}|network_errno_-?\d{1,4}|timeout|invalid_json|request_error|provider_status|provider_invalid_json_shape|provider_error)|"
@@ -59,7 +59,8 @@ def analyze_code(code):
             "diagnostic_code": detail,
         }, 503
     except ValueError as exc:
-        return {"error": str(exc)[:1000]}, 422
+        return {"error": str(exc)[:1000],
+                "diagnostic_code": "validation_error"}, 422
     except Exception as exc:
         # Log only the exception class; never log tokens, headers, or stock payloads.
         print(
@@ -281,7 +282,8 @@ document.getElementById("run").addEventListener("click",async()=>{
             self.wfile.write(raw)
             return
         if self.path == "/healthz":
-            return self._json({"ok": True, "service": "stock-worker"})
+            return self._json({"ok": True, "service": "stock-worker",
+                               "version": "fugle-first-20261213"})
         if self.path == "/api/taiex":
             supplied = self.headers.get("Authorization", "")
             if not TOKEN or supplied != "Bearer " + TOKEN:

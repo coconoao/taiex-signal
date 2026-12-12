@@ -391,7 +391,7 @@ def _twse_exright_month(month: dt.date):
     positions = {name: index for index, name in enumerate(fields)}
     required = ("資料日期", "股票代號", "除權息參考價", "權/息")
     if any(name not in positions for name in required):
-        raise MarketDataError("TWSE 除權息資料欄位格式不符")
+        raise MarketDataError("TWSE 除權息資料欄位格式不符", diagnostic_code="provider_invalid_json_shape")
     result = {}
     for item in rows:
         try:
@@ -587,7 +587,7 @@ def _identify_exchange(code: str, hint: str | None, months):
 
 def _to_adjusted_frame(rows, source: str, code: str | None = None, corporate_action_references=None):
     if not rows:
-        raise MarketDataError("官方交易所沒有回傳可用的日線資料")
+        raise MarketDataError("官方交易所沒有回傳可用的日線資料", diagnostic_code="no_recent_history")
     rows = sorted(rows, key=lambda row: row["date"])
     adjusted = []
     previous_adjusted = None
@@ -602,12 +602,13 @@ def _to_adjusted_frame(rows, source: str, code: str | None = None, corporate_act
                 reference_close = corporate_action_references.get(row["date"])
                 if reference_close is None:
                     raise MarketDataError(
-                        f"{row['date']} 的官方漲跌價差無法解析，且沒有可核對的現金除息參考價，停止使用這批資料"
+                        f"{row['date']} 的官方漲跌價差無法解析，且沒有可核對的現金除息參考價，停止使用這批資料",
+                        diagnostic_code="provider_error",
                     )
             else:
                 reference_close = raw_close - float(change)
             if reference_close <= 0:
-                raise MarketDataError(f"{row['date']} 的調整參考價不合理")
+                raise MarketDataError(f"{row['date']} 的調整參考價不合理", diagnostic_code="provider_error")
             adjusted_close = previous_adjusted * raw_close / reference_close
         adjusted.append({
             "Date": pd.Timestamp(row["date"]),
@@ -725,15 +726,27 @@ def _load_fugle_history(code: str, years: int = 10):
         })
         url = ("https://api.fugle.tw/marketdata/v1.0/stock/historical/candles/"
                + urllib.parse.quote(code, safe="") + "?" + query)
-        try:
-            response = curl_requests.get(
-                url, headers={"X-API-KEY": api_key, "Accept": "application/json"},
-                timeout=15, impersonate="chrome",
-            )
-        except Exception as exc:
-            kind = "timeout" if "timeout" in type(exc).__name__.lower() else "request_error"
-            raise MarketDataError("Fugle 歷史行情連線失敗",
-                                  diagnostic_code=f"fugle_{kind}") from exc
+        response = None
+        for attempt in range(3):
+            try:
+                response = curl_requests.get(
+                    url, headers={"X-API-KEY": api_key, "Accept": "application/json"},
+                    timeout=15, impersonate="chrome",
+                )
+            except Exception as exc:
+                if attempt < 2:
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+                kind = "timeout" if "timeout" in type(exc).__name__.lower() else "request_error"
+                raise MarketDataError("Fugle 歷史行情連線失敗",
+                                      diagnostic_code=f"fugle_{kind}") from exc
+            if response.status_code in (429,) or response.status_code >= 500:
+                if attempt < 2:
+                    print(f"[stock-analysis] fugle_history retry={attempt + 1} "
+                          f"diagnostic=fugle_http_{response.status_code}", flush=True)
+                    time.sleep(1.5 * (attempt + 1))
+                    continue
+            break
         if response.status_code != 200:
             raise MarketDataError(f"Fugle HTTP {response.status_code}",
                                   diagnostic_code=f"fugle_http_{response.status_code}")
@@ -820,9 +833,16 @@ def _load_yahoo_history(code: str, years: int = 10):
 
 
 def _fallback_history(code: str, years: int):
-    """Try FinMind -> Fugle -> Yahoo; aggregate safe diagnostic codes."""
+    """Try Fugle -> FinMind -> Yahoo; aggregate safe diagnostic codes.
+
+    Fugle is key-authenticated (per-key quota, verified 2026-12-12 free
+    plan historical candles for 7765/2330/IX0001 return 200), while
+    FinMind no-token and Yahoo quotas are per-IP and exhaust quickly on
+    Render's shared egress IP (402/429). Fugle first avoids burning the
+    query on sources that are already rate-limited.
+    """
     codes = []
-    for loader in (_load_finmind_history, _load_fugle_history, _load_yahoo_history):
+    for loader in (_load_fugle_history, _load_finmind_history, _load_yahoo_history):
         try:
             return loader(code, years=years)
         except Exception as exc:
@@ -884,7 +904,7 @@ def _load_stock_history_official(code: str, exchange_hint: str | None = None, ye
     references = _official_cash_dividend_references(code, source, rows)
     frame = _to_adjusted_frame(rows, source, code, references)
     if len(frame) < 60:
-        raise MarketDataError(f"{code} 的官方歷史資料不足 60 個交易日")
+        raise MarketDataError(f"{code} 的官方歷史資料不足 60 個交易日", diagnostic_code="insufficient_history")
     with _CACHE_LOCK:
         _STOCK_CACHE[cache_key] = (now, frame.copy())
     return frame
@@ -999,35 +1019,46 @@ def _load_taiex_history_official(years: int = 10):
 
 
 def load_taiex_history(years: int = 10):
-    """Official TAIEX history first; FinMind TAIEX fallback on failure."""
-    try:
-        return _load_taiex_history_official(years=years)
-    except Exception as official_exc:
-        # Benchmark must not kill the whole analysis when the official
-        # 49-month fetch is rate-limited and FinMind quota is exhausted:
-        # FinMind TAIEX first, then Yahoo ^TWII.
-        codes = []
-        frame = None
-        for loader, arg in ((_load_finmind_history, "TAIEX"),
-                            (_load_yahoo_history, "^TWII")):
-            try:
-                frame = loader(arg, years=years)
-                break
-            except Exception as fallback_exc:
-                diag = getattr(fallback_exc, "diagnostic_code", None)
-                codes.append(diag if isinstance(diag, str) else "provider_error")
-                print(f"[stock-analysis] taiex_fallback={loader.__name__} "
-                      f"status=failed diagnostic={codes[-1]}", flush=True)
-        if frame is None:
-            raise MarketDataError(
-                f"官方加權指數歷史資料取得失敗（{official_exc}）；"
-                f"備援亦失敗（{','.join(codes)}）",
-                diagnostic_code="history_fetch_failed:" + ",".join(codes)[:160],
-            ) from official_exc
-        series = frame["Close"].rename("TAIEX")
-        if len(series) < 252:
-            raise MarketDataError("加權指數歷史資料不足 252 個交易日",
-                                  diagnostic_code="insufficient_history")
-        with _CACHE_LOCK:
-            _INDEX_CACHE[years] = (time.time(), series.copy())
-        return series
+    """TAIEX benchmark: Fugle IX0001 first, then official/FinMind/Yahoo.
+
+    The official benchmark needs ~49 monthly requests, which trips
+    exchange rate limiting on Render's shared egress IP and previously
+    killed the whole stock analysis (7765) even when the stock history
+    itself had loaded. Fugle historical candles for IX0001 need one
+    key-authenticated request per year (verified 200 on the free plan).
+    """
+    global _INDEX_CACHE
+    now = time.time()
+    with _CACHE_LOCK:
+        cached = _INDEX_CACHE.get(years)
+        if cached and now - cached[0] < _CACHE_TTL_SECONDS:
+            return cached[1].copy()
+    codes = []
+    attempts = (
+        ("fugle_ix0001", lambda: _load_fugle_history("IX0001", years=years)["Close"]),
+        ("official", lambda: _load_taiex_history_official(years=years)),
+        ("finmind_taiex", lambda: _load_finmind_history("TAIEX", years=years)["Close"]),
+        ("yahoo_twii", lambda: _load_yahoo_history("^TWII", years=years)["Close"]),
+    )
+    for name, loader in attempts:
+        try:
+            series = loader().rename("TAIEX").dropna().sort_index()
+            series = series[~series.index.duplicated(keep="last")]
+            if len(series) < 252:
+                raise MarketDataError(
+                    "加權指數歷史資料不足 252 個交易日",
+                    diagnostic_code="insufficient_history")
+            with _CACHE_LOCK:
+                _INDEX_CACHE[years] = (time.time(), series.copy())
+            print(f"[stock-analysis] taiex_history source={name} "
+                  f"sessions={len(series)}", flush=True)
+            return series
+        except Exception as exc:
+            diag = getattr(exc, "diagnostic_code", None)
+            codes.append(diag if isinstance(diag, str) else "provider_error")
+            print(f"[stock-analysis] taiex_fallback={name} "
+                  f"status=failed diagnostic={codes[-1]}", flush=True)
+    raise MarketDataError(
+        "加權指數歷史資料取得失敗（" + ",".join(codes) + "）",
+        diagnostic_code="history_fetch_failed:" + ",".join(codes)[:160],
+    )
