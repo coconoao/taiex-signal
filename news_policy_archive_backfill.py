@@ -20,6 +20,7 @@ PAGE_SIZE = 15
 SAMPLE_COUNT = 80
 DATE_RE = re.compile(r"(?<!\d)(\d{2,3})-(\d{1,2})-(\d{1,2})")
 TOTAL_PAGES_RE = re.compile(r"共\s*(\d+)\s*頁")
+ARCHIVE_FILE = "news_policy_archive.json"
 
 
 class NewsListParser(HTMLParser):
@@ -97,7 +98,7 @@ def parse_item(href, text, page):
     }
 
 
-def main():
+def build_archive():
     # Read page 1 and extract pagination text after removing HTML tags.
     first_raw = fetch_page(1)
     visible_text = html.unescape(re.sub(r"<[^>]*>", " ", first_raw))
@@ -165,18 +166,62 @@ def main():
         "imported_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "items": items,
     }
-    tmp = "news_policy_archive.json.tmp"
+    tmp = ARCHIVE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as stream:
         json.dump(archive, stream, ensure_ascii=False, separators=(",", ":"))
         stream.flush()
         os.fsync(stream.fileno())
-    os.replace(tmp, "news_policy_archive.json")
+    os.replace(tmp, ARCHIVE_FILE)
     print(
         "Official historical news index:",
         len(items), "titles across", len(daily), "dates;",
         items[0]["date"], "to", items[-1]["date"],
         "| sampled pages", len(successful_pages), "of", total_pages,
         flush=True,
+    )
+
+
+def existing_archive_ok(path=ARCHIVE_FILE):
+    """True when a usable previous archive is already on disk."""
+    try:
+        with open(path, encoding="utf-8") as stream:
+            archive = json.load(stream)
+    except (OSError, ValueError):
+        return False
+    return bool(
+        isinstance(archive, dict)
+        and archive.get("record_count")
+        and archive.get("items")
+    )
+
+
+def main():
+    """Refresh the archive, degrading to the previous copy on failure.
+
+    A fetch/parse failure (e.g. the official site is unreachable from the
+    runner) must not turn the whole workflow red or destroy good data:
+    when a usable archive already exists (restored from storage), warn
+    and exit 0 so downstream steps keep using it. Only fail when there
+    is no previous archive to fall back on.
+    """
+    try:
+        build_archive()
+    except SystemExit as exc:
+        reason = str(exc)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        reason = f"{type(exc).__name__}: {exc}"
+    else:
+        return
+    if existing_archive_ok():
+        print(
+            "::warning::Official policy-news backfill failed "
+            f"({reason}); keeping existing {ARCHIVE_FILE} unchanged.",
+            flush=True,
+        )
+        return
+    raise SystemExit(
+        f"Official policy-news backfill failed ({reason}) "
+        f"and no usable existing {ARCHIVE_FILE} to fall back on."
     )
 
 
