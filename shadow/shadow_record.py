@@ -8,16 +8,66 @@
 """
 from __future__ import annotations
 import argparse, json, sys
+from datetime import date, timedelta
 from pathlib import Path
 from statistics import mean
 
 GROUPS = ("a", "b", "c", "d")
+# 登記起始 origin（shadow/registration.json start_origin）；此前一律 test、不計數。
+START_ORIGIN = date(2026, 12, 14)
+# TWSE 平日休市（週末另判）。來源：TWSE 官方休市表整理（2026 全年 + 2027），
+# 2026-12-12 查證。每年須更新次年清單；颱風等臨時休市不在表內，
+# 發生時以 annotation 列標記該 origin 排除（weekly_summary 會扣除）。
+TWSE_HOLIDAYS = frozenset({
+    # 2026
+    "2026-01-01", "2026-02-12", "2026-02-13", "2026-02-16", "2026-02-17",
+    "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-27", "2026-04-03",
+    "2026-04-06", "2026-05-01", "2026-06-19", "2026-09-25", "2026-09-28",
+    "2026-10-09", "2026-10-26", "2026-12-25",
+    # 2027
+    "2027-01-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05",
+    "2027-02-08", "2027-02-09", "2027-02-10", "2027-03-01", "2027-04-05",
+    "2027-04-06", "2027-04-30", "2027-06-09", "2027-09-15", "2027-09-28",
+    "2027-10-11", "2027-10-25", "2027-12-24", "2027-12-31",
+})
+
+def _as_date(value) -> date:
+    if isinstance(value, date): return value
+    return date.fromisoformat(str(value)[:10])
+
+def is_trading_day(value) -> bool:
+    """週一至週五且非 TWSE 平日休市。"""
+    d = _as_date(value)
+    return d.weekday() < 5 and d.isoformat() not in TWSE_HOLIDAYS
+
+def classify_origin(value) -> dict:
+    """origin 分類：formal（計數）/ test（起始日前）/ non_trading（休市）。
+
+    起始日前的休市日同時標 test（record_status=test、is_trading_day=False），
+    兩者都不計入正式 origins。"""
+    d = _as_date(value)
+    trading = is_trading_day(d)
+    if d < START_ORIGIN:
+        status = "test"
+    elif not trading:
+        status = "non_trading"
+    else:
+        status = "formal"
+    return {"record_status": status, "is_trading_day": trading,
+            "counts_as_origin": status == "formal"}
+
+def previous_trading_day(value) -> date:
+    d = _as_date(value) - timedelta(days=1)
+    while not is_trading_day(d):
+        d -= timedelta(days=1)
+    return d
 PRED_FIELDS = ["forecast_origin", "feature_available_at", "prediction_generated_at",
                "base_close", "data_quality", "code_commit"] + \
               [f"model_version_{g}" for g in GROUPS] + \
               [f"pred_{g}_d{h}" for g in GROUPS for h in (1, 2, 3)] + \
               ["strong_b_d1", "strong_d_d1", "confirm_c", "rv20",
-               "suggested_size_ref", "short_discount_flag", "gap_too_large_flag", "notes"]
+               "suggested_size_ref", "short_discount_flag", "gap_too_large_flag", "notes",
+               "record_status", "is_trading_day", "counts_as_origin"]
 ACTUAL_FIELDS = ["forecast_origin", "actual_open_d", "actual_close_d1", "actual_close_d2",
                  "actual_close_d3", "trade_decision", "instrument", "entry_time",
                  "entry_price", "entry_ref_price", "entry_slippage_pct", "exit_time",
@@ -44,6 +94,15 @@ def load(path: Path) -> list[dict]:
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 def append_prediction(path: Path, row: dict) -> dict:
+    # 分類欄位由 origin 推導（舊呼叫端缺欄位時補上）；休市日拒絕寫入，
+    # 起始日前只准 test。與推導不一致的標記一律拒絕，避免誤計正式 origins。
+    cls = classify_origin(row["forecast_origin"])
+    if not cls["is_trading_day"]:
+        raise ValueError(f"origin {row['forecast_origin']} 為休市日，不得產出預測列")
+    for k, v in cls.items():
+        if k in row and row[k] is not None and row[k] != v:
+            raise ValueError(f"分類欄位 {k}={row[k]!r} 與 origin 推導 {v!r} 不一致")
+        row[k] = v
     missing = [f for f in PRED_FIELDS if f not in row]
     if missing: raise ValueError(f"預測列缺欄位：{missing}")
     if row["feature_available_at"] > row["prediction_generated_at"]:
@@ -68,16 +127,29 @@ def append_actual(path: Path, row: dict) -> dict:
     row = {"kind": "actual", **{k: row.get(k) for k in ACTUAL_FIELDS}}
     _append(path, row); return row
 
+def _counts(r: dict, excluded: set) -> bool:
+    # 舊列無分類欄位時以 origin 推導（起始日前/休市自動排除）；
+    # annotation 列標記排除的 origin（臨時休市、測試列）一律不計。
+    if r["forecast_origin"] in excluded: return False
+    if "counts_as_origin" in r: return bool(r["counts_as_origin"])
+    return classify_origin(r["forecast_origin"])["counts_as_origin"]
+
 def weekly_summary(path: Path) -> dict:
     rows = load(path)
-    preds = [r for r in rows if r["kind"] == "prediction"]
-    acts = {r["forecast_origin"]: r for r in rows if r["kind"] == "actual"}
+    excluded = {r["forecast_origin"] for r in rows
+                if r.get("kind") == "annotation" and r.get("exclude_from_origins")}
+    all_preds = [r for r in rows if r.get("kind") == "prediction"]
+    preds = [r for r in all_preds if _counts(r, excluded)]
+    acts = {r["forecast_origin"]: r for r in rows if r.get("kind") == "actual"}
     paired = [p for p in preds if p["forecast_origin"] in acts
               and acts[p["forecast_origin"]].get("actual_close_d1")]
     on_time = [p for p in preds if p["prediction_generated_at"][11:16] <= "08:30"]
     out = {"origins": len(preds), "paired_mature_d1": len(paired),
            "on_time_pct": round(100 * len(on_time) / len(preds), 2) if preds else None,
            "stale_or_nan": sum(p["data_quality"] != "ok" for p in preds),
+           "excluded_records": len(all_preds) - len(preds),
+           "excluded_origins": sorted(p["forecast_origin"] for p in all_preds
+                                       if not _counts(p, excluded)),
            "circuit_breakers": []}
     # 熔斷：強訊號連錯 >=5（B 組 D+1）；20 日滾動 MAE 惡化 >2.5%（B vs A，三期限平均需標籤齊）
     streak = 0
@@ -123,7 +195,36 @@ def self_test() -> None:
         s = weekly_summary(path)
         assert s["origins"] == 1 and s["paired_mature_d1"] == 1 and s["on_time_pct"] == 100
         assert gap_too_large(37500, 36814.39, 0.006)
-    print("SELF-TEST PASSED: lock/lookahead/actual/weekly/gap")
+        # 交易日/分類：週六、平日休市、起始日前 test、起始日 formal
+        assert not is_trading_day("2026-12-12") and not is_trading_day("2026-12-25")
+        assert is_trading_day("2026-12-14") and is_trading_day("2026-12-31")
+        assert classify_origin("2026-12-12") == {"record_status": "test",
+            "is_trading_day": False, "counts_as_origin": False}
+        assert classify_origin("2026-12-11")["record_status"] == "test"
+        assert classify_origin("2026-12-25")["record_status"] == "non_trading"
+        assert classify_origin("2026-12-14")["counts_as_origin"]
+        assert previous_trading_day("2026-12-14").isoformat() == "2026-12-11"
+        assert previous_trading_day("2026-12-28").isoformat() == "2026-12-24"
+        # 休市日拒寫；起始日前交易日只准 test 且不計數
+        for origin in ("2026-12-12", "2026-12-25"):
+            try: append_prediction(path, dict(base, forecast_origin=origin)); assert False
+            except ValueError: pass
+        t = append_prediction(path, dict(base, forecast_origin="2026-12-11",
+            feature_available_at="2026-12-11T07:00+08:00",
+            prediction_generated_at="2026-12-11T08:10+08:00"))
+        assert t["record_status"] == "test" and not t["counts_as_origin"]
+        # 舊列（無分類欄位、週六）+ annotation 排除：weekly 不計
+        legacy = dict(base, forecast_origin="2026-12-12")
+        for k in ("record_status", "is_trading_day", "counts_as_origin"):
+            legacy.pop(k, None)
+        _append(path, {"kind": "prediction", **legacy})
+        _append(path, {"kind": "annotation", "forecast_origin": "2026-12-12",
+                       "record_status": "test", "exclude_from_origins": True,
+                       "notes": "self-test"})
+        s = weekly_summary(path)
+        assert s["origins"] == 1 and s["excluded_records"] == 2, s
+        assert s["excluded_origins"] == ["2026-12-11", "2026-12-12"], s
+    print("SELF-TEST PASSED: lock/lookahead/actual/weekly/gap/trading-day/test-exclusion")
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--self-test", action="store_true")

@@ -4,7 +4,9 @@
 A 正式(全特徵 Ridge a25) / B E6(籌碼x16) / C GBDT確認(只記錄) /
 D 夜盤版(B+夜盤4欄x1)。依 shadow/registration.json 凍結規格。
 資料：--cache-dir 內四 CSV（Supabase GET 快取）+ 夜盤特徵即時抓取。
-不寫 Supabase、不改正式模型。休市日（origin 非交易日由呼叫端判定）不產出。
+不寫 Supabase、不改正式模型。休市日（週末/TWSE 平日休市，見 shadow_record
+TWSE_HOLIDAYS）直接跳過不產列；登記起始日 2026-12-14 前只產 test 列、
+不計入正式 origins；未來 origin 與起始日後回填一律拒絕。
 用法：python shadow/shadow_daily.py --cache-dir /tmp/taiex-shadow-cache [--origin YYYY-MM-DD]
 """
 from __future__ import annotations
@@ -19,7 +21,8 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "e1_run")); sys.path.insert(0, str(Path(__file__).parent))
 from e1_premarket_ablation import build_panel, full_features, HORIZONS, EMBARGO  # noqa
-from shadow_record import append_prediction  # noqa
+from shadow_record import (append_prediction, classify_origin,  # noqa
+                           previous_trading_day, START_ORIGIN)
 
 CHIP_PREFIX = ("chips:", "margin:", "futures:")
 NIGHT_COLS = ["tx_night_ret", "tx_night_open_gap", "tx_night_intra_ret", "has_night_session"]
@@ -47,9 +50,31 @@ def main():
     args = ap.parse_args()
     now = datetime.now(CST)
     origin = pd.Timestamp(args.origin) if args.origin else pd.Timestamp(now.date())
+    cls = classify_origin(origin.date())
+    if not cls["is_trading_day"]:
+        print(json.dumps({"skipped": True, "reason": "non_trading_day",
+                          "forecast_origin": origin.strftime("%Y-%m-%d"),
+                          **cls}, ensure_ascii=False))
+        return
+    if origin.date() > now.date():
+        raise SystemExit(f"origin {origin.date()} 為未來日期，拒絕產出")
+    if START_ORIGIN <= origin.date() < now.date():
+        raise SystemExit(f"origin {origin.date()} 已過且在登記起始日後，"
+                         "不回填正式 origins（缺日註記、順延累計）")
     cache = Path(args.cache_dir)
     load = lambda n: pd.read_csv(cache / n, parse_dates=[0]).set_index(pd.read_csv(cache / n, nrows=0).columns[0])
     panel = build_panel(load("market_history.csv"), load("chips.csv"), load("margin.csv"), load("futures.csv"))
+    # 面板最後一列應為 origin 的前一交易日；不符代表資料未更新/已含當日收盤，
+    # 跳過不產列（避免用舊特徵冒充今日 origin 或盤後產出）。
+    panel_last = panel.index[-1].date()
+    expected_last = previous_trading_day(origin.date())
+    if panel_last != expected_last:
+        print(json.dumps({"skipped": True, "reason": "panel_date_mismatch",
+                          "forecast_origin": origin.strftime("%Y-%m-%d"),
+                          "panel_last_date": panel_last.isoformat(),
+                          "expected_panel_last_date": expected_last.isoformat(),
+                          **cls}, ensure_ascii=False))
+        return
     Xf = full_features(panel)
     # 夜盤：歷史檔 + 即時抓取失敗時缺失 0+indicator（不 ffill）
     night = pd.read_csv(ROOT / "tx_night_features.csv", parse_dates=["date"]).set_index("date")[NIGHT_COLS] \
@@ -87,10 +112,16 @@ def main():
         "rv20": float(panel["rv20"].iloc[-1]),
         "suggested_size_ref": 0.0, "short_discount_flag": preds["pred_b_d1"] < 0,
         "gap_too_large_flag": False,
-        "notes": "actions shadow daily; fugle key present" if os.environ.get("FUGLE_API_KEY") else "actions shadow daily",
+        **cls,
+        "notes": ("actions shadow daily; fugle key present" if os.environ.get("FUGLE_API_KEY")
+                  else "actions shadow daily")
+                 + ("; TEST record before start_origin, excluded from origins"
+                    if cls["record_status"] == "test" else ""),
     }
     append_prediction(Path(args.record), row)
-    print(json.dumps({k: row[k] for k in ("forecast_origin", "pred_a_d1", "pred_b_d1", "pred_c_d1", "pred_d_d1")}, ensure_ascii=False))
+    print(json.dumps({k: row[k] for k in ("forecast_origin", "record_status",
+                      "counts_as_origin", "pred_a_d1", "pred_b_d1",
+                      "pred_c_d1", "pred_d_d1")}, ensure_ascii=False))
 
 if __name__ == "__main__":
     main()
