@@ -27,6 +27,16 @@ BUY, SELL, COST = 0.55, 0.45, 0.002          # 買進/賣出門檻、單次換�
 
 
 FORECAST_ERROR_TOLERANCE = 0.007  # 預測點位誤差容許值：±0.7%
+# E1 (2026-12-12): direct-horizon Ridge uses only the price/international/regional
+# layer (11 features). Chips/margin/futures layers worsened premarket OOS MAE by
+# 1.66% on average (paired, alpha=25); they remain available to the direction
+# classifier and regime router, which are unchanged.
+DIRECT_RIDGE_MODEL_VERSION = "ridge-direct-3session-v3-price-layer"
+DIRECT_RIDGE_FEATURES = (
+    [f"國際:{k}" for k in GLOBAL]
+    + [f"區域:{k}" for k in REGION]
+    + ["本地:當日漲跌", "本地:動能5日", "本地:偏離20日均線", "本地:波動10日"]
+)
 _TWSE_CLOSED_DATES_CACHE = {}
 
 
@@ -1135,14 +1145,18 @@ def walk_forward(X, y, start=500, step=20, h=1):
     return prob, latest, pd.Series(contrib, index=X.columns)
 
 
-def three_day_point_forecast(df, chips, margin, futures=None):
-    """Build schema-v2 direct D+1/D+2/D+3 forecasts and point-in-time OOS history."""
+def three_day_point_forecast(df, chips=None, margin=None, futures=None):
+    """Build schema-v2 direct D+1/D+2/D+3 forecasts and point-in-time OOS history.
+
+    Price-layer only (E1): chips/margin/futures arguments are accepted for
+    call-site compatibility but intentionally not used as features.
+    """
     close = pd.to_numeric(df["TAIEX"], errors="coerce").dropna().sort_index()
     horizons = {}
     history_records = []
     forecast_asof = None
     for h in (1, 2, 3):
-        Xh, _, fwd = build(df, chips, margin, h=h, futures=futures)
+        Xh, _, fwd = build(df, None, None, h=h, futures=None)  # price layer only (E1)
         valid_features = Xh.notna().all(axis=1)
         latest_candidates = Xh.index[valid_features & close.reindex(Xh.index).notna()]
         if not len(latest_candidates):
@@ -1203,7 +1217,7 @@ def three_day_point_forecast(df, chips, margin, futures=None):
                     "absolute_error_pct": round(relative_error * 100, 5),
                     "within_0_7_pct": bool(relative_error <= FORECAST_ERROR_TOLERANCE),
                     "model": "Ridge direct-horizon",
-                    "model_version": "ridge-direct-3session-v2",
+                    "model_version": DIRECT_RIDGE_MODEL_VERSION,
                     "evaluation": "purged_expanding_window_oos",
                 })
             oos_pred.extend(predicted_points[mask].tolist())
@@ -1297,7 +1311,7 @@ def three_day_point_forecast(df, chips, margin, futures=None):
                                          if x.get("trading_calendar_source")), "unknown"),
         "forecast_error_tolerance_pct": FORECAST_ERROR_TOLERANCE * 100,
         "method": "direct_horizon_ridge",
-        "model_version": "ridge-direct-3session-v2",
+        "model_version": DIRECT_RIDGE_MODEL_VERSION,
         "status": "research" if any(x.get("status") == "research" for x in sessions) else "insufficient",
         "sessions": sessions,
         "note": "每個預測以最近完整收盤資料為基準，D+1/D+2/D+3 對應下一個台股交易日的明確日期；命中率採預測點位相對誤差 ±0.7% 判定。歷史樣本外結果不代表未來保證。",
