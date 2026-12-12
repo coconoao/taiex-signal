@@ -54,7 +54,12 @@ def _request_json(url: str) -> dict:
     code = None
     redirect_count = 0
     attempt = 0
-    while attempt < 2:
+    # Exchange rate limiting from a shared egress IP (Render) often surfaces
+    # as HTTP 429/5xx, an HTML error page (invalid JSON), or a dropped
+    # connection rather than a clean error. One bad month must not fail the
+    # whole query (7765), so retry those transient failures with backoff.
+    # Auth/other 4xx failures are not retried.
+    while attempt < 3:
         try:
             response = curl_requests.get(
                 request_url,
@@ -83,9 +88,14 @@ def _request_json(url: str) -> dict:
             if code in (401, 403):
                 break
             if code == 429 or (code is not None and code >= 500):
-                if attempt == 0:
+                if attempt < 2:
                     attempt += 1
-                    time.sleep(1.0)
+                    print(
+                        f"[stock-analysis] official_request retry={attempt} "
+                        f"diagnostic=http_{int(code)}",
+                        flush=True,
+                    )
+                    time.sleep(1.5 * attempt)
                     continue
                 break
             if code is not None and code >= 400:
@@ -101,8 +111,26 @@ def _request_json(url: str) -> dict:
         except MarketDataError:
             raise
         except Exception as exc:
+            # Invalid JSON (rate-limit HTML page), timeouts and network
+            # errors are transient from a shared egress IP; retry them too.
             last_error = exc
             code = None
+            if attempt < 2:
+                attempt += 1
+                kind = (
+                    "invalid_json"
+                    if isinstance(exc, json.JSONDecodeError)
+                    else "timeout"
+                    if "timeout" in type(exc).__name__.lower()
+                    else "request_error"
+                )
+                print(
+                    f"[stock-analysis] official_request retry={attempt} "
+                    f"diagnostic={kind}",
+                    flush=True,
+                )
+                time.sleep(1.5 * attempt)
+                continue
             break
 
     # Keep diagnostics useful without recording full URLs, query strings, or
@@ -469,6 +497,23 @@ def _fetch_months(fetcher, code: str, months):
         fatal = [(m, e) for m, e in errors if m >= earliest]
     else:
         fatal = errors
+    if fatal and collected:
+        # Parallel fetching can trip exchange rate limiting; retry the
+        # failed in-range months once, sequentially and slowly, before
+        # giving up on the official source entirely.
+        still_fatal = []
+        for month, _exc in fatal:
+            time.sleep(2.0)
+            try:
+                collected.extend(fetcher(code, month))
+                print(
+                    "[stock-analysis] stage=stock_history_download "
+                    "month_retry status=ok",
+                    flush=True,
+                )
+            except Exception as retry_exc:
+                still_fatal.append((month, retry_exc))
+        fatal = still_fatal
     if fatal:
         diagnostic_codes = []
         for _month, exc in fatal:
@@ -722,19 +767,26 @@ def _load_yahoo_history(code: str, years: int = 10):
     last_code = "yahoo_no_data"
     symbols = [code] if code.startswith("^") else [code + ".TW", code + ".TWO"]
     for symbol in symbols:
-        url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-               + urllib.parse.quote(symbol, safe="")
-               + f"?range={max(years, 1)}y&interval=1d&events=div,splits")
-        try:
-            response = curl_requests.get(
-                url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
-                timeout=15, impersonate="chrome",
-            )
-        except Exception:
-            last_code = "yahoo_request_error"
-            continue
-        if response.status_code != 200:
-            last_code = f"yahoo_http_{response.status_code}"
+        response = None
+        for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+            url = (f"https://{host}/v8/finance/chart/"
+                   + urllib.parse.quote(symbol, safe="")
+                   + f"?range={max(years, 1)}y&interval=1d&events=div,splits")
+            try:
+                response = curl_requests.get(
+                    url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"},
+                    timeout=15, impersonate="chrome",
+                )
+            except Exception:
+                last_code = "yahoo_request_error"
+                response = None
+                continue
+            if response.status_code != 200:
+                last_code = f"yahoo_http_{response.status_code}"
+                response = None
+                continue
+            break
+        if response is None:
             continue
         try:
             result = (json.loads(response.content.decode("utf-8-sig"))
