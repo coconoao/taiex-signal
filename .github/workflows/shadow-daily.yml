@@ -1,0 +1,81 @@
+name: Shadow daily predictions (premarket, append-only)
+
+# 藍批准 2026-12-12：shadow 管線部署到 Actions 排程。
+# 盤前產出四組預測 A正式/B E6/C GBDT確認/D夜盤，append-only 記錄，
+# 08:30 (Asia/Taipei) 前鎖定。提早觸發避尖峰：07:47 CST = 23:47 UTC 前一日，
+# 週一至週五（UTC 日一至四 23:47 = 台灣二至五；台灣週一需 UTC 週日 23:47）。
+# 不 merge PR #97、不改正式模型、不寫正式 Supabase（GET only）、不部署正式站。
+# NOTE: schedule 只註冊 main 上的 workflow；此檔須經 GitHub 網頁版加到 main，
+# 且 shadow 程式碼須在 feat/chips-shrinkage-direct-ridge 分支上，run 時 checkout 該分支。
+on:
+  schedule:
+    - cron: "47 23 * * 0-4"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shadow-daily
+  cancel-in-progress: false
+
+jobs:
+  shadow-daily:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feat/chips-shrinkage-direct-ridge
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt requests
+      - name: Fetch production CSV cache (Supabase GET only, no writes)
+        env:
+          TAIEX_STORAGE: supabase
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python - <<'PY'
+          import urllib.parse
+          from pathlib import Path
+          import storage
+          names = ("market_history.csv", "chips.csv", "margin.csv", "futures.csv")
+          if not storage.enabled():
+              raise SystemExit("Supabase read-only cache unavailable")
+          query = urllib.parse.urlencode(
+              {"select": "key,content,updated_at",
+               "key": "in.(" + ",".join(names) + ")"})
+          rows = storage._request("GET", storage.TABLE + "?" + query)
+          cache = Path("/tmp/taiex-shadow-cache"); cache.mkdir(parents=True, exist_ok=True)
+          found = {}
+          for row in rows:
+              if row.get("key") in names and isinstance(row.get("content"), str):
+                  (cache / row["key"]).write_text(row["content"], encoding="utf-8")
+                  found[row["key"]] = row.get("updated_at")
+          missing = sorted(set(names) - set(found))
+          if missing:
+              raise SystemExit("Missing production CSVs: " + ", ".join(missing))
+          print("Fetched (updated_at):", found)
+          PY
+      - name: Produce four-group shadow predictions (append-only, lock before 08:30 CST)
+        env:
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+          SHADOW_CACHE_DIR: /tmp/taiex-shadow-cache
+        run: python shadow/shadow_daily.py --cache-dir "$SHADOW_CACHE_DIR"
+      - name: Commit shadow record (research branch only)
+        run: |
+          git config user.name "shadow-bot"
+          git config user.email "shadow-bot@users.noreply.github.com"
+          git add shadow/records/shadow_daily.jsonl
+          git diff --cached --quiet && echo "no new record (holiday or already locked)" || \
+            git commit -m "shadow: daily four-group predictions (append-only)" && git push
+      - name: Upload shadow record artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shadow-daily-record
+          path: shadow/records/shadow_daily.jsonl
+          if-no-files-found: ignore
