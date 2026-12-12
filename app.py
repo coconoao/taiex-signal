@@ -98,13 +98,18 @@ _SITE_STOCK_JOB_TTL = 1800
 
 
 
-def _probe_worker_version(url):
-    """Return healthz version ('' for old builds), or None if unreachable."""
-    for _ in range(6):
+def _probe_worker_version(url, attempts=3):
+    """Return healthz version ('' for old builds), or None if unreachable.
+
+    Short budget on purpose: a sleeping free-tier worker can take ~1 min to
+    answer, and probing must not serialize ahead of warm_stock_worker (which
+    already waits up to 90 s and logs the version it finds).
+    """
+    for attempt in range(attempts):
         try:
             req = urllib.request.Request(
                 url + "/healthz", headers={"Cache-Control": "no-cache"}, method="GET")
-            with urllib.request.urlopen(req, timeout=10) as response:
+            with urllib.request.urlopen(req, timeout=8) as response:
                 health = json.loads(response.read().decode("utf-8"))
             if isinstance(health, dict) and health.get("ok") is True:
                 version = health.get("version")
@@ -114,7 +119,8 @@ def _probe_worker_version(url):
                 return None
         except Exception:
             pass
-        time.sleep(3)
+        if attempt + 1 < attempts:
+            time.sleep(2)
     return None
 
 
@@ -134,12 +140,17 @@ def _select_stock_worker_url():
     primary_version = _probe_worker_version(STOCK_WORKER_URL)
     selected = STOCK_WORKER_URL
     if primary_version == "" and STOCK_WORKER_FALLBACK_URL != STOCK_WORKER_URL:
-        fallback_version = _probe_worker_version(STOCK_WORKER_FALLBACK_URL)
-        if fallback_version:
-            selected = STOCK_WORKER_FALLBACK_URL
-            print("[stock-worker] configured worker is old build (no version); "
-                  "routing to production worker version=%s" % fallback_version,
-                  flush=True)
+        # Configured worker is a verified old build. Route to the verified
+        # production worker WITHOUT probing it first: it may be asleep, a
+        # probe timeout previously fell back to the old worker and cached
+        # that choice for 10 minutes (7765 worker_no_diagnostic loop).
+        # warm_stock_worker wakes it and logs its version; a start failure
+        # still retries the configured worker in _start_site_stock_job.
+        selected = STOCK_WORKER_FALLBACK_URL
+        print("[stock-worker] configured worker is old build (no version); "
+              "routing to production worker %s" % selected, flush=True)
+    # Only cache a decisive selection. primary_version None (unreachable /
+    # still waking) must be re-probed on the next job, never pinned.
     if primary_version is not None:
         with _WORKER_SELECTION_LOCK:
             _WORKER_SELECTION.update({"t": now, "url": selected})
@@ -156,8 +167,8 @@ def _safe_diagnostic(value):
     return None
 
 
-def _start_site_stock_job(site_job_id, code):
-    worker_url = _select_stock_worker_url()
+def _start_site_stock_job(site_job_id, code, worker_url=None):
+    worker_url = worker_url or _select_stock_worker_url()
     try:
         warm_stock_worker(worker_url)
         payload = json.dumps({"code": code}).encode("utf-8")
@@ -185,8 +196,10 @@ def _start_site_stock_job(site_job_id, code):
             print("[stock-worker] routed worker failed (%s); retrying configured worker"
                   % type(exc).__name__, flush=True)
             with _WORKER_SELECTION_LOCK:
-                _WORKER_SELECTION.update({"t": time.time(), "url": STOCK_WORKER_URL})
-            _start_site_stock_job(site_job_id, code)
+                # Clear, do not pin the old worker: the routed worker may
+                # simply have been waking up; next job re-selects.
+                _WORKER_SELECTION.update({"t": 0, "url": ""})
+            _start_site_stock_job(site_job_id, code, worker_url=STOCK_WORKER_URL)
             return
         with _SITE_STOCK_JOB_LOCK:
             job = _SITE_STOCK_JOBS.get(site_job_id)
@@ -268,7 +281,8 @@ def get_site_stock_job(site_job_id):
                 diagnostic = _safe_diagnostic(
                     (result or {}).get("diagnostic_code")
                     if isinstance(result, dict) else None
-                ) or "worker_no_diagnostic"
+                ) or "worker_no_diagnostic:%s" % urllib.parse.urlparse(
+                    job.get("worker_url") or STOCK_WORKER_URL).hostname
                 print(
                     "[stock-worker] analysis failed diagnostic=%s" % diagnostic,
                     flush=True,
