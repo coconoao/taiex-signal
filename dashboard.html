@@ -1,1503 +1,964 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="light dark">
+<title>加權指數訊號</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="台股訊號">
-<meta name="theme-color" content="#14202b">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="/brand-logo.svg">
+<meta name="apple-mobile-web-app-title" content="台股訊號"><meta name="theme-color" content="#14202b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="/brand-logo.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
-<title>加權指數訊號</title>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
 <style>
-:root{--bg:#f2f5f8;--panel:#fff;--ink:#14202b;--mute:#5d6b7a;--line:#d9e0e7;--up:#c8283d;--down:#0f8a66;--hold:#8795a3;--accent:#3d5a80;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#10171e;--panel:#18222c;--ink:#e6edf3;--mute:#93a1af;--line:#2a3745;--up:#ff6b7d;--down:#3fc79b;--hold:#6b7a89;--accent:#8fb0d9;color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:760px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(88px + env(safe-area-inset-bottom,0px))}
-h1{font-size:1.25rem;margin:0}.logout{float:right;color:var(--accent);font-size:.875rem;text-decoration:none;padding:2px 0}
-h2{font-size:1rem;margin:0 0 12px}
-.meta{color:var(--mute);font-size:.875rem;margin:2px 0 4px}
-.live{font-size:.9375rem;margin:6px 0 4px}
-.banner{background:var(--panel);border:1px solid var(--hold);border-radius:6px;padding:8px 12px;margin-bottom:16px;font-size:.875rem}
-section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 3px 14px rgba(20,32,43,.045)}
-.sig{font-size:2.5rem;font-weight:700;line-height:1.2;margin:0}
-.sig small{font-size:1rem;font-weight:400;color:var(--mute);margin-left:8px}
-.ruler{position:relative;height:14px;margin:28px 0 6px;border-radius:7px;display:flex}
-.ruler i{display:block;height:100%}
-.ruler .mark{position:absolute;top:-8px;width:3px;height:30px;background:var(--ink);border-radius:2px;transform:translateX(-1.5px)}
-.zones{display:flex;justify-content:space-between;color:var(--mute);font-size:.8125rem}
-.row{display:grid;grid-template-columns:8.5em 1fr 4em;align-items:center;gap:8px;margin:6px 0;font-size:.9375rem}
-.row b{font-weight:400;text-align:right}
-.div{position:relative;height:12px;background:var(--bg);border-radius:3px}
-.div::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--hold)}
-.div span{position:absolute;top:0;height:100%;border-radius:3px}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 16px}
-dt{color:var(--mute);font-size:.8125rem}
-dd{margin:0;font-size:1.25rem;font-weight:600}
-dd small{font-size:.8125rem;font-weight:400;color:var(--mute)}
-.usgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0}
-.usitem{border:1px solid var(--line);border-radius:6px;padding:10px;min-width:0}
-.usitem b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
-.usitem small{color:var(--mute)}
-.chartbox{width:100%;min-height:340px;background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;padding:6px}
-#longChart{min-height:360px}
-@media(max-width:520px){.chartbox{min-height:290px;padding:2px}#longChart{min-height:420px}.charttools{align-items:flex-start}.charttools .note{flex-basis:100%}}
-.horizon-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-@media(max-width:600px){
-  .horizon-table-wrap{overflow:visible}
-  table.horizon-table,table.horizon-table tbody{display:block;width:100%}
-  table.horizon-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-  table.horizon-table tbody{display:grid;gap:10px}
-  table.horizon-table tr{display:block;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel)}
-  table.horizon-table td,table.horizon-table td:first-child{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;text-align:right;padding:7px 0;border-bottom:1px solid var(--line);font-size:.875rem;min-width:0}
-  table.horizon-table td:last-child{border-bottom:0}
-  table.horizon-table td::before{content:attr(data-label);color:var(--mute);text-align:left;flex:0 0 42%;font-size:.8125rem}
-  table.horizon-table td:first-child{font-weight:700;font-size:1rem}
-  table.horizon-table td:first-child::before{font-weight:400;font-size:.8125rem}
-  table.horizon-table td[colspan]::before{content:none}
+/* ============================================================
+   Design tokens — Apple Human Interface Guidelines (web adaptation)
+   Reference: developer.apple.com/design/human-interface-guidelines
+   - Semantic system colors (label / secondaryLabel / backgrounds /
+     separator / systemGreen / systemRed / systemOrange / systemBlue)
+     with light + dark values, so appearance adapts automatically.
+   - Type scale follows HIG text styles: Large Title 34, Title 1 28,
+     Title 2 22, Headline/Body 17, Subhead 15, Footnote 13, Caption 12.
+     Minimum text 12px here (HIG floor is 11pt).
+   - Layout margins: 16pt compact (phone) / 20pt+ regular (desktop).
+   - Minimum hit target 44x44pt for every interactive element.
+   - Materials: translucent "glass" cards (backdrop blur + saturation)
+     floating over a soft tinted background; content stays primary.
+   Taiwan market convention: red = up, green = down.
+   ============================================================ */
+:root{
+  color-scheme: light dark;
+  /* semantic colors — light */
+  --bg:#f2f2f7;                    /* systemGroupedBackground */
+  --bg-glow-1:rgba(167,216,190,.55);
+  --bg-glow-2:rgba(180,205,245,.50);
+  --card:rgba(255,255,255,.72);    /* glass material */
+  --card-solid:#ffffff;            /* secondarySystemGroupedBackground */
+  --label:#1c1c1e;
+  --secondary-label:rgba(60,60,67,.72);
+  --tertiary-label:rgba(60,60,67,.48);
+  --separator:rgba(60,60,67,.14);
+  --fill:rgba(120,120,128,.10);    /* systemFill-ish */
+  --track:rgba(120,120,128,.18);
+  --accent:#0a7d74;                /* systemTeal, darkened for AA on light */
+  --up:#d70015;                    /* systemRed, darkened for AA on light */
+  --down:#1e7d46;                  /* systemGreen, darkened for AA on light */
+  --flat:#b25e09;                  /* systemOrange, darkened for AA */
+  --blue:#0066d6;                  /* systemBlue, darkened for AA */
+  --warn-bg:rgba(255,149,0,.14);
+  --warn-label:#7a4a00;
+  --shadow:0 12px 36px rgba(28,42,36,.08),0 1px 2px rgba(28,42,36,.04);
+  --radius-card:24px;
+  --radius-inner:16px;
+  --ease:cubic-bezier(.22,1,.36,1);
 }
-.charttools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center}.charttools .btn{min-height:36px;touch-action:manipulation}.charttools .btn.active{background:var(--accent);color:var(--panel);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}.modebar-container,.modebar{display:none!important;visibility:hidden!important;pointer-events:none!important}@media(max-width:520px){.charttools{gap:5px}.charttools .btn{padding:5px 9px;min-height:38px}.chartbox .modebar{transform:scale(.9);transform-origin:top right}}
-svg{width:100%;height:auto;display:block}
-.legend{font-size:.8125rem;color:var(--mute)}
-.legend span{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 12px}
-.note{color:var(--mute);font-size:.8125rem}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs button{flex:1;font:inherit;font-size:.8125rem;padding:10px 4px 8px;border:0;background:none;color:var(--mute);cursor:pointer;min-height:48px}
-.tabs button.on{color:var(--accent);font-weight:600;box-shadow:inset 0 3px 0 var(--accent)}
-.mcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
-.forecast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
-.forecast-card{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
-.forecast-card .forecast-value{font-size:clamp(1.25rem,5vw,2rem);font-weight:750;line-height:1.3;overflow-wrap:anywhere}
-.forecast-card .forecast-change{font-weight:650;margin-top:5px}
-.forecast-card .forecast-meta{font-size:.75rem;color:var(--mute);margin-top:8px}
-.trial-model-block{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}.trial-model-block h3{font-size:1rem;margin:0 0 4px}
-@media(max-width:520px){.forecast-grid{grid-template-columns:1fr;gap:8px}.forecast-card{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px}.forecast-card .forecast-value{grid-column:1}.forecast-card .forecast-change{grid-column:2;grid-row:1/3;text-align:right}.forecast-card .forecast-meta{grid-column:1}}
+@media (prefers-color-scheme: dark){
+  :root:not([data-appearance="light"]){
+    --bg:#000000;
+    --bg-glow-1:rgba(24,84,58,.45);
+    --bg-glow-2:rgba(24,48,96,.45);
+    --card:rgba(28,28,30,.66);
+    --card-solid:#1c1c1e;
+    --label:#f5f5f7;
+    --secondary-label:rgba(235,235,245,.68);
+    --tertiary-label:rgba(235,235,245,.42);
+    --separator:rgba(84,84,88,.55);
+    --fill:rgba(120,120,128,.22);
+    --track:rgba(120,120,128,.32);
+    --accent:#40c8b8;
+    --up:#ff6961;
+    --down:#30d158;
+    --flat:#ffb340;
+    --blue:#409cff;
+    --warn-bg:rgba(255,159,10,.18);
+    --warn-label:#ffc46b;
+    --shadow:0 12px 36px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.4);
+  }
+}
+:root[data-appearance="dark"]{
+  --bg:#000000;
+  --bg-glow-1:rgba(24,84,58,.45);
+  --bg-glow-2:rgba(24,48,96,.45);
+  --card:rgba(28,28,30,.66);
+  --card-solid:#1c1c1e;
+  --label:#f5f5f7;
+  --secondary-label:rgba(235,235,245,.68);
+  --tertiary-label:rgba(235,235,245,.42);
+  --separator:rgba(84,84,88,.55);
+  --fill:rgba(120,120,128,.22);
+  --track:rgba(120,120,128,.32);
+  --accent:#40c8b8;
+  --up:#ff6961;
+  --down:#30d158;
+  --flat:#ffb340;
+  --blue:#409cff;
+  --warn-bg:rgba(255,159,10,.18);
+  --warn-label:#ffc46b;
+  --shadow:0 12px 36px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;color:var(--label);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",
+    "Hiragino Sans","PingFang TC","Noto Sans TC",sans-serif;
+  font-size:17px;line-height:1.45;               /* HIG Body */
+  background:
+    radial-gradient(900px 520px at 12% -6%,var(--bg-glow-1),transparent 60%),
+    radial-gradient(820px 520px at 102% 0,var(--bg-glow-2),transparent 55%),
+    var(--bg);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+  transition:background-color .3s var(--ease),color .3s var(--ease);
+}
+.tnum{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:8px}
 
-.mc{border:1px solid var(--line);border-radius:6px;padding:12px}
-.mc p{margin:6px 0 0;font-size:.875rem}
-.mc .big{font-size:1.75rem;font-weight:700;line-height:1.3}
-table{width:100%;border-collapse:collapse;font-size:.9375rem}
-th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
-th:first-child,td:first-child{text-align:left}
-.btn{font:inherit;padding:8px 14px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);border-radius:6px;cursor:pointer}
-.btn.ghost{background:none;color:var(--accent)}
-.btn.sm{padding:2px 10px;font-size:.8125rem}
-.btn:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.f{display:block;margin:10px 0;font-size:.9375rem}
-.f input,input.inp{display:block;width:100%;margin-top:4px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-input.inp{display:inline-block;width:12em;margin:0 8px 0 0}
-summary{cursor:pointer;font-weight:600;padding:2px 0}
-details[open]>summary{margin-bottom:12px}
+/* ---------- shared components ---------- */
+.card{
+  background:var(--card);
+  -webkit-backdrop-filter:blur(22px) saturate(160%);
+  backdrop-filter:blur(22px) saturate(160%);
+  border:1px solid var(--separator);
+  border-radius:var(--radius-card);
+  box-shadow:var(--shadow);
+  padding:20px;
+  animation:rise .55s var(--ease) both;
+}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){
+  .card{animation:none} *{transition:none!important}
+}
+.eyebrow{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--tertiary-label)}
+.section-label{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--secondary-label);margin:0 0 12px}
+.small{font-size:13px;color:var(--secondary-label);line-height:1.55;margin:10px 0 0}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--flat)}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;min-height:32px;
+  padding:6px 13px;border-radius:999px;font-size:13px;font-weight:500;
+  color:var(--secondary-label);background:var(--card);
+  border:1px solid var(--separator);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  white-space:nowrap;
+}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--down);flex:none}
+.status-dot.stale{background:var(--tertiary-label)}
+button{
+  font:inherit;font-size:15px;font-weight:600;cursor:pointer;
+  min-height:44px;min-width:44px;                 /* HIG hit target */
+  padding:10px 18px;border-radius:999px;border:1px solid var(--separator);
+  background:var(--fill);color:var(--label);
+  transition:transform .15s var(--ease),background .2s ease;
+}
+button:hover{background:var(--track)}
+button:active{transform:scale(.97)}
+.row{
+  display:flex;justify-content:space-between;align-items:baseline;gap:16px;
+  min-height:44px;padding:11px 0;border-bottom:1px solid var(--separator);
+  font-size:15px;
+}
+.row:last-of-type{border-bottom:0}
+.row span{color:var(--secondary-label)}
+.row b{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:right;padding:11px 6px;border-bottom:1px solid var(--separator);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;padding-left:2px}
+th{font-size:13px;color:var(--tertiary-label);font-weight:600}
+tr:last-child td{border-bottom:0}
+details summary{
+  cursor:pointer;list-style:none;font-size:17px;font-weight:600;
+  min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+details summary::-webkit-details-marker{display:none}
+details summary .hint{font-size:13px;font-weight:500;color:var(--tertiary-label)}
+details summary .hint::after{content:"展開"}
+details[open] summary .hint::after{content:"收合"}
+.meter{height:8px;background:var(--track);border-radius:99px;overflow:hidden;margin:14px 0 8px}
+.meter i{display:block;height:100%;border-radius:99px;background:var(--accent);transition:width .5s var(--ease)}
+.bars{display:grid;gap:14px}
+.bar{display:grid;grid-template-columns:6.5em 1fr 3.6em;gap:12px;align-items:center;font-size:15px}
+.bar .track{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
+.bar .track i{display:block;height:100%;background:var(--blue);border-radius:99px}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.warn{display:none;background:var(--warn-bg);color:var(--warn-label);
+  border-radius:var(--radius-inner);padding:12px 14px;margin-top:14px;font-size:15px;font-weight:500}
+.is-stale{filter:grayscale(.9);opacity:.62}
+.is-stale .warn{display:block}
+footer{color:var(--tertiary-label);font-size:13px;line-height:1.6;padding:4px 4px 0}
+
+/* hero internals */
+.signal{font-size:56px;font-weight:700;letter-spacing:-.03em;line-height:1.05;margin:8px 0 10px}
+.reason{color:var(--secondary-label);font-size:15px;line-height:1.6;margin:0;max-width:36em}
+.lamp-row{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px}
+.lamp{width:14px;height:14px;border-radius:50%;flex:none}
+.lamp.strong{background:var(--up);box-shadow:0 0 0 6px color-mix(in srgb,var(--up) 16%,transparent)}
+.lamp.medium{background:var(--flat);box-shadow:0 0 0 6px color-mix(in srgb,var(--flat) 16%,transparent)}
+.lamp.weak{background:var(--tertiary-label);box-shadow:0 0 0 6px var(--fill)}
+.horizon .ret{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:6px 0 4px}  /* Title 1 */
+.horizon p{color:var(--secondary-label);font-size:13px;line-height:1.55;margin:0}
+
+/* ============================================================
+   PHONE layout (compact width, < 761px)
+   Single column, main signal first and largest; everything else
+   stacks below in reading order. 16pt side margins (HIG compact).
+   ============================================================ */
+main{
+  max-width:680px;margin:0 auto;
+  padding:calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+          calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+header{margin:8px 2px 20px}
+h1{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.12;margin:6px 0 8px} /* Large Title */
+.sub{color:var(--secondary-label);font-size:15px;margin:0 0 14px}
+.header-meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dashboard{display:grid;grid-template-columns:1fr;gap:16px}
+.area-hero{order:1}.area-horizons{order:2}.area-intraday{order:3}
+.area-shadow{order:4}.area-history{order:5}
+.horizons-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.horizon{
+  background:var(--card);border:1px solid var(--separator);border-radius:20px;
+  box-shadow:var(--shadow);padding:18px 20px;
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+  display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px;
+}
+.horizon .ret{margin:2px 0}
+.horizon p{text-align:right}
+.hero-side{margin-top:20px;padding-top:18px;border-top:1px solid var(--separator)}
+th:nth-child(3),td:nth-child(3){display:none}   /* drop model col on phone */
+
+/* ============================================================
+   TABLET (761–1023px): hero full width, intraday + history pair up
+   ============================================================ */
+@media (min-width:761px) and (max-width:1023px){
+  main{max-width:900px;padding-left:24px;padding-right:24px}
+  .dashboard{grid-template-columns:1fr 1fr;gap:18px}
+  .area-hero,.area-horizons,.area-shadow{grid-column:1/-1}
+  .area-intraday{order:3}.area-history{order:4}.area-shadow{order:5}
+  .horizons-grid{grid-template-columns:repeat(3,1fr)}
+  .horizon{display:block}
+  .horizon p{text-align:left}
+  .hero-inner{display:grid;grid-template-columns:1.35fr .65fr;gap:28px;align-items:center}
+  .hero-side{margin:0;padding:0;border:0}
+  th:nth-child(3),td:nth-child(3){display:table-cell}
+}
+
+/* ============================================================
+   DESKTOP layout (regular width, >= 1024px)
+   A different composition, not a scaled phone: sticky glass toolbar,
+   two-column dashboard — main signal left, intraday right,
+   horizons as a 3-up strip, shadow + history side by side below.
+   20pt+ margins, wider measure, denser type.
+   ============================================================ */
+@media (min-width:1024px){
+  main{max-width:1240px;padding:28px 32px 64px}
+  header{
+    position:sticky;top:16px;z-index:10;margin:0 0 24px;
+    display:flex;justify-content:space-between;align-items:center;gap:24px;
+    background:var(--card);border:1px solid var(--separator);border-radius:20px;
+    box-shadow:var(--shadow);padding:16px 22px;
+    -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%);
+  }
+  h1{font-size:28px;margin:2px 0 0}              /* Title 1 in toolbar */
+  .sub{margin:4px 0 0;font-size:13px}
+  .header-meta{flex-wrap:nowrap}
+  .dashboard{
+    grid-template-columns:minmax(0,7fr) minmax(0,5fr);
+    grid-template-areas:
+      "hero intraday"
+      "horizons horizons"
+      "shadow history";
+    gap:20px;align-items:start;
+  }
+  .area-hero{grid-area:hero}.area-intraday{grid-area:intraday}
+  .area-horizons{grid-area:horizons}.area-shadow{grid-area:shadow}
+  .area-history{grid-area:history}
+  .card{padding:26px 28px}
+  .signal{font-size:64px}
+  .hero-inner{display:grid;grid-template-columns:1.3fr .7fr;gap:32px;align-items:center}
+  .hero-side{margin:0;padding:0;border:0}
+  .horizons-grid{grid-template-columns:repeat(3,1fr);gap:16px}
+  .horizon{display:block;padding:22px 24px}
+  .horizon p{text-align:left}
+  th:nth-child(3),td:nth-child(3){display:table-cell}
+  footer{margin-top:20px}
+}
+
+/* ---------- page switcher: bottom tab bar only (Apple HIG tab bar) ----------
+   Single switcher for phone + desktop: fixed frosted-glass bar at the
+   bottom (safe-area aware). Icons are inline line-style SVG in the
+   SF Symbols spirit (1.7 stroke, round caps/joins, currentColor);
+   selected tab takes the accent tint, label always visible. */
+.tabbar{display:flex;position:fixed;left:50%;transform:translateX(-50%);width:min(680px,calc(100% - 24px));bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;gap:4px;padding:6px;border-radius:26px;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.06)),color-mix(in srgb,var(--card) 55%,transparent);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(255,255,255,.25),var(--shadow);-webkit-backdrop-filter:blur(14px) saturate(190%) brightness(1.05);backdrop-filter:blur(14px) saturate(190%) brightness(1.05)}
+.tabbar button{flex:1;border:0;background:transparent;border-radius:16px;font-size:12px;font-weight:500;color:var(--secondary-label);padding:7px 2px 6px;line-height:1.25;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabbar button .ico{display:block;line-height:0}
+.tabbar button .ico svg{width:25px;height:25px;display:block}
+.tabbar button[aria-selected="true"]{color:var(--accent);font-weight:600}
+.tabbar{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.tabbar button{position:relative;z-index:1;cursor:pointer;transition:color .18s ease,transform .18s ease}
+.tabbar button.is-preview{color:var(--accent);font-weight:600;transform:scale(1.04)}
+/* Liquid Glass edge refraction: bright/dark double rim, chromatic fringe
+   (cyan left / magenta right), edge-concentrated gradient bands that bend
+   visually at the rim, thick-glass inset shadows. SVG displacement on the
+   backdrop (Chrome) actually warps content behind the rim; other browsers
+   fall back to the gradient/shadow simulation below. */
+.tab-pill{position:absolute;top:5px;bottom:5px;left:0;width:0;border-radius:19px;z-index:2;pointer-events:none;overflow:hidden;
+ /* Resting (停留) state: clean selected pill -- light glass only, NO
+    magnification, NO chromatic fringe, NO displacement. Refraction
+    appears only while press-dragging (see .is-dragging rules below)
+    and fades back smoothly on release. */
+ background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.14));
+ -webkit-backdrop-filter:blur(10px) saturate(160%) brightness(1.03);
+ backdrop-filter:blur(10px) saturate(160%) brightness(1.03);
+ border:1px solid rgba(255,255,255,.65);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.80),inset 0 -1px 0 rgba(255,255,255,.30),0 4px 14px rgba(28,42,36,.10),0 1px 3px rgba(28,42,36,.08);
+ transition:transform .38s cubic-bezier(.22,1.25,.36,1),width .38s cubic-bezier(.22,1,.36,1),top .25s ease,bottom .25s ease,box-shadow .30s ease,background .30s ease}
+.tab-pill::before{content:"";position:absolute;z-index:2;inset:1.5px 7% auto 7%;height:44%;border-radius:999px;
+ background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.08));filter:blur(.6px);opacity:.30;transition:opacity .30s ease}
+.tab-pill::after{content:"";position:absolute;z-index:2;inset:1px;border-radius:18px;
+ background:
+  linear-gradient(90deg,rgba(0,215,255,.55),transparent 7%,transparent 93%,rgba(255,80,190,.48)),
+  radial-gradient(72% 105% at 50% 118%,rgba(255,255,255,.80),transparent 68%);
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.85),inset 0 0 6px rgba(255,255,255,.55),inset 0 0 2px rgba(15,40,65,.35);opacity:0;transition:opacity .30s ease}
+.tabbar.is-dragging .tab-pill{transition:top .18s ease,bottom .18s ease,box-shadow .18s ease,background .18s ease;top:3px;bottom:3px;
+ background:
+  linear-gradient(90deg,rgba(255,255,255,.95) 0,rgba(190,235,255,.55) 3px,transparent 14%,transparent 86%,rgba(255,205,235,.50) calc(100% - 3px),rgba(255,255,255,.90) 100%),
+  linear-gradient(180deg,rgba(255,255,255,.95) 0,rgba(255,255,255,.45) 4px,transparent 26%,transparent 72%,rgba(30,55,75,.20) calc(100% - 4px),rgba(255,255,255,.75) 100%),
+  linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.10) 42%,rgba(255,255,255,.03) 58%,rgba(255,255,255,.18)),
+  linear-gradient(115deg,rgba(255,255,255,.30),transparent 38%,rgba(120,200,255,.14) 68%,rgba(255,255,255,.18)),
+  rgba(255,255,255,.10);
+ border:1px solid rgba(255,255,255,.95);
+ outline:1px solid rgba(15,35,55,.38);outline-offset:-2px;
+ -webkit-backdrop-filter:blur(3px) saturate(260%) brightness(1.22) contrast(1.10);
+ backdrop-filter:blur(3px) saturate(260%) brightness(1.22) contrast(1.10);
+ backdrop-filter:url(#liquid-refraction-strong) blur(2px) saturate(260%) brightness(1.22) contrast(1.10);
+ outline-color:rgba(15,35,55,.38);
+ box-shadow:
+  inset 0 0 0 1.5px rgba(255,255,255,1),
+  inset 0 0 0 3.5px rgba(20,45,70,.28),
+  inset 4px 0 5px rgba(0,215,255,.65),
+  inset -4px 0 5px rgba(255,70,180,.55),
+  inset 0 4px 4px rgba(255,255,255,1),
+  inset 0 -4px 5px rgba(10,35,60,.40),
+  inset 0 14px 24px rgba(255,255,255,.28),
+  inset 0 -16px 26px rgba(70,130,190,.22),
+  0 0 0 .5px rgba(15,35,55,.24),
+  0 12px 32px rgba(28,42,36,.22),0 2px 6px rgba(28,42,36,.14)}
+.tabbar.is-dragging .tab-pill::before{opacity:.95}
+.tabbar.is-dragging .tab-pill::after{opacity:.9}
+.tabbar.is-dragging button.is-preview .ico{transform:scale(1.05)}
+.tabbar button .ico{transition:transform .2s cubic-bezier(.22,1.4,.36,1)}
+/* Icon refraction layer: a clone of the whole tab strip lives INSIDE the
+   glass pill, counter-translated so it aligns with the real icons, then
+   magnified about the pill centre (lens effect). Sliding the pill over an
+   icon therefore shows that icon/text enlarged, displaced toward the rim
+   and clipped by the glass edge -- like iOS Liquid Glass / Muse tab bar.
+   Chromatic fringe via cyan/magenta drop-shadows. Works in Safari too
+   (no backdrop-filter url() needed). */
+.tab-refract{position:absolute;left:0;top:1px;z-index:1;display:flex;gap:4px;padding:0 6px;
+ pointer-events:none;color:var(--accent);font-size:12px;font-weight:600;line-height:1.25;
+ /* Resting: clone layer fully hidden -- the real icon shows sharp,
+    no magnification / chromatic fringe while stationary. */
+ opacity:0;filter:none;
+ transition:left .38s cubic-bezier(.22,1.25,.36,1),transform .38s cubic-bezier(.22,1.25,.36,1),transform-origin .38s cubic-bezier(.22,1.25,.36,1),opacity .30s ease}
+.tabbar.is-dragging .tab-refract{transition:opacity .12s ease,transform .15s ease;opacity:1;
+ filter:drop-shadow(2.4px 0 rgba(0,215,255,.70)) drop-shadow(-2.4px 0 rgba(255,70,180,.60))}
+.tab-refract .refract-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center}
+.tab-refract .ico{display:block;line-height:0}
+.tab-refract .ico svg{width:25px;height:25px;display:block}
+@media (prefers-reduced-motion:reduce){.tab-refract{transition:none}}
+@media (prefers-color-scheme:dark){:root:not([data-appearance="light"]) .tab-pill{background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.07));border-color:rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(0,0,0,.35)}}
+:root[data-appearance="dark"] .tab-pill{background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.07));border-color:rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(0,0,0,.35)}
+@media (prefers-color-scheme:dark){:root:not([data-appearance="light"]) .tabbar.is-dragging .tab-pill{border-color:rgba(255,255,255,.75);outline-color:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 0 0 2.5px rgba(0,0,0,.45),inset 4px 0 5px rgba(0,215,255,.65),inset -4px 0 5px rgba(255,70,180,.55),inset 0 4px 4px rgba(255,255,255,.85),inset 0 -4px 5px rgba(0,0,0,.60),0 12px 32px rgba(0,0,0,.50)}}
+:root[data-appearance="dark"] .tabbar.is-dragging .tab-pill{border-color:rgba(255,255,255,.75);outline-color:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.75),inset 0 0 0 2.5px rgba(0,0,0,.45),inset 4px 0 5px rgba(0,215,255,.65),inset -4px 0 5px rgba(255,70,180,.55),inset 0 4px 4px rgba(255,255,255,.85),inset 0 -4px 5px rgba(0,0,0,.60),0 12px 32px rgba(0,0,0,.50)}
+@media (prefers-reduced-transparency:reduce){.tab-pill{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fill)}}
+.tabbar.is-dragging button[aria-selected="true"]:not(.is-preview){color:var(--secondary-label);font-weight:500}
+@media (prefers-reduced-motion:reduce){.tab-pill,.tabbar button{transition:none}}
+main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.stack{display:grid;gap:16px;margin-top:16px}
+.grid2{display:grid;gap:16px}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btnrow button{font-size:14px;padding:8px 14px}
+h2.card-title{font-size:20px;margin:0 0 8px;letter-spacing:-.01em}
+@media(min-width:1024px){.grid2{grid-template-columns:1fr 1fr}.tabbar{width:min(760px,calc(100% - 48px))}}
+.view[hidden]{display:none!important}
+.search{width:100%;min-height:44px;font:inherit;font-size:17px;color:var(--label);
+ background:var(--fill);border:1px solid var(--separator);border-radius:14px;padding:10px 14px}
+.watchlist{display:grid;gap:10px;margin-top:14px}
+.stock-row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;text-align:left;width:100%;
+ border:1px solid var(--separator);border-radius:18px;padding:14px 16px;background:var(--card);min-height:44px}
+.stock-row[aria-current="true"]{outline:2px solid var(--accent);outline-offset:-2px}
+.stock-row .name{font-weight:700;font-size:17px}.stock-row .code{color:var(--tertiary-label);font-size:13px}
+.stock-row .price{font-size:20px;font-weight:700;text-align:right}
+.stock-row .chg{text-align:right;font-size:13px}
+.stocks-grid{display:grid;gap:16px}
+.quote-price{font-size:48px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+@media (max-width:760px){
+ main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+@media (min-width:1024px){
+ .stocks-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
+}
+
+/* ---------- settings: account / role preview / admin ---------- */
+.role-switch{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--fill);border:1px solid var(--separator)}
+.role-switch button{flex:1;border:0;background:transparent;min-height:44px}
+.role-switch button[aria-pressed="true"]{background:var(--card-solid);box-shadow:var(--shadow);color:var(--accent)}
+.avatar{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent),var(--blue));flex:none}
+.account-head{display:flex;gap:14px;align-items:center}
+.badge{display:inline-flex;align-items:center;min-height:26px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--fill);color:var(--secondary-label)}
+.badge.admin{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.badge.pending{background:var(--warn-bg);color:var(--warn-label)}
+.badge.revoked{background:color-mix(in srgb,var(--up) 12%,transparent);color:var(--up)}
+.user-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--separator)}
+.user-row:last-child{border-bottom:0}
+.user-meta{min-width:min(260px,100%)}
+.user-meta b{font-size:15px;word-break:break-all}
+.user-meta .small{margin:4px 0 0}
+.admin-only[hidden]{display:none!important}
+.danger{color:var(--up)}
+button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 </style>
 </head>
 <body>
 <main>
-  <h1><img src="/brand-logo.svg" alt="" width="36" height="36" style="display:inline-block;vertical-align:middle;margin-right:8px;filter:drop-shadow(0 0 7px #58cfff)">加權指數訊號<a class="logout" href="/auth/logout">Google 登出</a> <a class="logout" id="adminLink" href="/admin" hidden style="margin-right:14px">使用者管理</a></h1>
+  <header>
+    <div>
+      <div class="eyebrow">TAIEX Signal</div>
+      <h1>今天，先看方向。</h1>
+      <p class="sub" id="asof">盤前訊號 · 載入中</p>
+    </div>
+    <div class="header-meta">
+      <span class="pill tnum"><span class="status-dot" id="freshDot"></span><span id="freshness">資料時間 —</span></span>
+      <button id="appearanceBtn" type="button" aria-label="切換深色或淺色外觀">外觀：自動</button>
+    </div>
+  </header>
 
+  <div class="view" id="view-daily"><div class="dashboard">
+    <!-- 主訊號 -->
+    <section class="card area-hero" aria-label="盤前主訊號">
+      <div class="hero-inner">
+        <div>
+          <p class="section-label">主訊號 · D+1</p>
+          <div class="signal up" id="mainSignal">—</div>
+          <p class="reason" id="mainReason"></p>
+        </div>
+        <div class="hero-side">
+          <div class="lamp-row"><span class="lamp strong" id="lampDot"></span><span id="lampText">—</span></div>
+          <div class="meter" role="img" aria-label="上漲機率"><i id="probBar" style="width:0%"></i></div>
+          <div class="small tnum" id="probText" style="margin:0"></div>
+        </div>
+      </div>
+    </section>
 
-  <div id="tab-daily">
-  <div class="live" id="live" hidden></div>
-  <section id="taiexRealtime" aria-live="polite"><h2>台股／臺指期自動行情</h2><div class="forecast-grid"><div class="mc"><b id="taiexRealtimeLabel">正在判斷市場時段…</b><div class="big" id="taiexRealtimeValue">載入中…</div><p class="note" id="taiexRealtimeChange">漲跌資料載入中…</p><p class="note" id="taiexRealtimeMeta">依交易時段自動切換資料來源</p></div></div><p class="note">台股日盤顯示加權指數；休市後的期貨夜盤時段顯示臺指期近月；兩者皆無有效行情時，明確標示最近收盤或暫不可用。報價來源可能延遲，請以更新時間為準。</p></section>
-  <p class="meta" id="meta">正在連線至資料伺服器…</p>
-  <p class="note" id="fresh"><button class="btn sm" id="reload">↻ 更新</button> <span id="freshTxt"></span></p>
-  <div class="banner" id="demo" hidden>目前顯示的是合成示範資料，不是真實行情。自動更新完成後會換成真實資料。</div>
-  <div class="banner" id="miss" hidden></div>
-  <div class="banner" id="err" hidden>讀不到 signals.json。請重新整理頁面；若持續發生，請回報此訊息。</div>
-    <section id="hero" aria-live="polite">
-      <h2>四級波動分流模型｜未來三個交易日點位預測</h2>
-      <p class="note" id="threeDayMeta">正在讀取三日點位模型…</p>
-      <div id="regimeRouterSummary" aria-live="polite"></div>
-      <div id="threeDayForecast" class="forecast-grid"></div>
-      <p id="sumline" class="note" hidden></p>
-      <p class="note"><span style="color:var(--up);font-weight:700">紅色＝上漲</span>；<span style="color:var(--down);font-weight:700">綠色＝下跌</span>。每日變化與前一交易日（或前一預測日）比較。點位為模型估計，仍在研究驗證中。</p>
+    <!-- 盤中修正（桌機在主訊號右側；手機排在三期卡之後） -->
+    <section class="card area-intraday" id="intradayCard" aria-label="盤中修正">
+      <p class="section-label">盤中修正 · 每 5 分鐘一版</p>
+      <div id="intradayRows"></div>
+      <div class="warn" role="alert">資料已超過 3 分鐘未更新，請勿依此操作。</div>
+      <p class="small">盤中只修正盤前訊號，不產生新的追價訊號。行情來源可能延遲，以更新時間為準。</p>
+      
     </section>
-  <section id="usMarket"><h2>美股最新可取得行情</h2><p class="note" id="usMarketMeta">載入美股盤中資料中…</p><p id="usMarketSummary" class="note"></p><div class="usgrid" id="usMarketCards"></div><div class="charttools" aria-label="美股圖表操作"><button class="btn sm ghost" id="usZoomIn" type="button">＋ 放大</button><button class="btn sm ghost" id="usZoomOut" type="button">－ 縮小</button><button class="btn sm ghost" id="usPan" type="button">平移</button><button class="btn sm ghost" id="usZoom" type="button">框選縮放</button><button class="btn sm ghost" id="usReset" type="button">重設</button><button class="btn sm ghost" id="usRange1h" type="button">1 小時</button><button class="btn sm ghost" id="usRange3h" type="button">3 小時</button><button class="btn sm ghost" id="usRangeAll" type="button">全部</button></div><div id="usMarketChart" class="chartbox"></div><p class="note">資料來源 Yahoo Finance，5 分鐘區間；可能延遲或缺漏。休市時顯示最近可取得的交易時段，不代表即時成交價。</p></section>
-    <section id="layers" hidden>
-      <h2>各層訊號推向哪一邊</h2>
-      <div id="layerRows"></div>
-      <h2 style="margin-top:20px">影響最大的變量</h2>
-      <div id="featRows"></div>
-      <p class="note">紅色推高上漲機率，綠色壓低（台股慣例）。長度為模型貢獻值，不是漲跌幅。</p>
+
+    <!-- D+1 / D+2 / D+3 -->
+    <section class="area-horizons" aria-label="三期預測">
+      <div class="horizons-grid" id="horizons"></div>
     </section>
-    <section id="bt" hidden>
-      <details><summary>歷史回測（滾動式、已扣成本）</summary>
-      <dl id="stats"></dl>
-      <div class="charttools" aria-label="歷史回測圖表操作"><button class="btn sm ghost" id="curveZoomIn" type="button">＋ 放大</button><button class="btn sm ghost" id="curveZoomOut" type="button">－ 縮小</button><button class="btn sm ghost" id="curvePan" type="button">平移</button><button class="btn sm ghost" id="curveZoom" type="button">框選縮放</button><button class="btn sm ghost" id="curveReset" type="button">重設</button><button class="btn sm ghost" id="curveRange1m" type="button">1 個月</button><button class="btn sm ghost" id="curveRange3m" type="button">3 個月</button><button class="btn sm ghost" id="curveRange6m" type="button">6 個月</button><button class="btn sm ghost" id="curveRangeYtd" type="button">今年</button><button class="btn sm ghost" id="curveRange1y" type="button">1 年</button><button class="btn sm ghost" id="curveRangeAll" type="button">全部</button></div><p class="note">可拖曳下方滑桿選日期；點選「框選縮放」後，在圖表上拖曳選取區域。此圖為歷史滾動樣本外模擬，非實際成交；績效曲線按完整交易日計算，模型無有效預測的日期沿用前次部位；方向與機率指標只計實際樣本外預測日。程式假設每次部位變動成本 0.2%，未必涵蓋所有交易摩擦。</p><div id="curve" class="chartbox" role="img" aria-label="歷史累積報酬互動線圖"></div>
-      <p class="legend"><span style="background:var(--accent)"></span>依訊號操作<span style="background:var(--hold)"></span>買進持有</p></details>
+
+    <!-- Shadow 四組對照（手機摺疊、桌機展開，由 JS 依寬度設定） -->
+    <section class="card area-shadow" aria-label="Shadow 四組對照">
+      <details id="shadowDetails">
+        <summary>Shadow 四組對照 <span class="hint"></span></summary>
+        <div style="overflow-x:auto;margin-top:8px">
+          <table>
+            <thead><tr><th>組別</th><th>D+1</th><th>模型</th><th>狀態</th></tr></thead>
+            <tbody id="shadowBody"></tbody>
+          </table>
+        </div>
+        <p class="small">A 正式版為對照基準；B 為 E6 主候選；C 只記錄確認效果；D 為夜盤版。未達判定門檻前不切換正式模型。</p>
+      </details>
     </section>
-    
-    
-    
-    
-    
-    <section><h2>新聞綜合分析</h2>
-      <p class="note" id="newsResearchMeta">整合最新新聞、歷史新聞與政策事件資料；載入中…</p>
-      <p class="note" id="newsUnifiedMeta">正在合併新聞資料並去除重複標題…</p>
-      <div id="newsD"></div>
-      <div id="newsResearchIndicator"></div>
-      <div id="newsResearchFeatures"></div>
-      <div id="mediaCloudResearchItems"></div>
-      <div id="policyResearchStats"></div>
-      <p class="note" id="policyResearchMeta" hidden></p>
-      <p class="note" id="newsResearchNote">新聞內容以整體主題、事件脈絡及歷史資料作綜合整理。不同資料集不直接相加成單一分數，以避免重複新聞與不同統計口徑造成誤差。歷史關聯僅為描述統計，不代表因果、未來機率或買賣訊號。</p>
+
+    <!-- 歷史表現 -->
+    <section class="card area-history" aria-label="歷史表現">
+      <p class="section-label">歷史表現 · 開發期 OOS</p>
+      <div class="bars" id="history"></div>
+      <p class="small">歷史數字只說明過去樣本，不保證未來。強訊號需同時看覆蓋率與扣成本後的可捕捉報酬。</p>
     </section>
   </div>
 
-  <div id="tab-weekly" hidden>
-    <section>
-      <h2>長線歷史統計</h2>
-      <p class="note" id="horizonNote">比較不同持有期間的歷史正報酬比例；點與橫線呈現 Wilson 95% 參考區間，不是未來預測。</p>
-      <div id="longChart" class="chartbox" role="img" aria-label="1、3、6 個月歷史正報酬比例點區間圖"></div>
-      <div class="horizon-table-wrap"><table class="horizon-table"><thead><tr><th>期間</th><th>不重疊樣本／逐日觀察</th><th>歷史正報酬比例（不重疊／逐日）</th><th>不重疊樣本 Wilson 95% 參考區間</th><th>平均報酬</th><th>中位數</th><th>歷史 10%～90%</th></tr></thead><tbody id="horizonRows"></tbody></table></div>
-      <p class="note">約 1 個月＝21 個交易日、3 個月＝63 個交易日、6 個月＝126 個交易日。每格依序顯示「不重疊樣本／逐日重疊觀察」；正報酬比例亦依此順序。逐日觀察數較多，但相鄰期間高度重疊、彼此相關，不可視為同等數量的獨立樣本；Wilson 95% 參考區間只用不重疊樣本計算，但未校正時間序列相依性，因此不應視為精確的不確定性界線。歷史統計不代表未來發生機率。</p>
-    </section>
 
-    <section id="longTermForecast">
-      <h2>長線模型研究估計</h2>
-      <p class="note">分別檢視約 1、3、6 個月（21、63、126 個交易日）的正報酬研究估計。只有具備足夠歷史樣本外校準時才顯示數值；此研究候選尚未取代正式模型，也不是買賣指示。</p>
-      <div id="longTermForecastRows" class="mcs"><p class="note">正在載入長線研究資料…</p></div>
-      <p class="note" id="longTermForecastNote">研究模型持續驗證中；未達正式採用條件時不顯示未校準分數。</p>
-    </section>
 
-    <section id="bestTestModel">
-      <h2>目前表現最佳的測試模型</h2>
-      <p class="note" id="bestTestModelMeta">正在讀取同日期樣本外比較…</p>
-      <div id="bestTestModelCard" class="mcs"><p class="note">載入研究資料中…</p></div>
-      <p class="note">此處只展示同一日期日曆下 Brier Score 最低的研究候選，並非正式模型替換。看漲／看空／觀察是模型依最新完整資料產生的研究分類，不是未來漲跌保證或買賣指示；若資料過期或不完整，會顯示觀察或資料不足。</p>
-    </section>
-
-    <section id="longModelResearch" hidden>
-      <h2>中長期模型研究</h2>
-      <p class="note">以下分別呈現台股不同持有期間模型、模型改良實驗、新聞增強模型，以及策略與其他市場研究。研究結果與正式隔日訊號分開，不會自動取代正式模型。</p>
-      <section id="multiHorizonModelResearch"><h2>中長期市場研究</h2>
-      <p class="note" id="multiHorizonMeta">正在更新研究摘要…</p>
-      <div id="multiHorizonLatest" class="mcs"><p class="note">研究資料載入中…</p></div>
-      <p class="note" id="multiHorizonModelNote">暫定實驗候選模型載入中…</p>
-    </section>
-      <section id="modelImprovementResearch" hidden><h2>台股模型改良實驗</h2>
-      <p class="note" id="modelImprovementMeta">載入獨立模型實驗報告中…</p>
-      <div id="modelImprovementSummary" class="mcs"></div>
-      <h3>同日期模型比較與穩健性</h3>
-      <div id="modelImprovementPaired" class="mcs"><p class="note">配對比較資料載入中…</p></div>
-      <h3>測試資料完整性</h3><div id="modelImprovementLive" class="mcs"><p class="note">等待最新研究結果…</p></div>
-      <div style="overflow-x:auto"><table><thead><tr><th>候選實驗</th><th>狀態</th><th>樣本外筆數</th></tr></thead><tbody id="modelImprovementRows"><tr><td colspan="3">載入中…</td></tr></tbody></table></div>
-      <p class="note" id="modelImprovementYearly"></p>
-      <p class="note">各候選模型依自身特徵完整度使用不同樣本日曆；日期區間不同的模型不可直接比較。即時判讀是在最新可用資料日重新訓練後產生的研究分類，不是逐秒盤中預測、未來機率或買賣指示。準確率與 Brier 等指標僅描述歷史樣本外表現。全特徵模型資料不足時會明確標示，不會降低門檻。</p>
-    </section>
-      <section id="newsEnhancedModel"><h2>新聞增強研究模型</h2>
-      <p class="note" id="newsEnhancedModelMeta">載入獨立模型資料中…</p>
-      <div id="newsEnhancedModelSignal"></div>
-      <div id="newsEnhancedModelMetrics"></div>
-      <p class="note" id="newsEnhancedModelNote">此模型結合原始模型當時的市場分數與新聞特徵；樣本不足或未通過時間外測試條件時，不產生方向分類。</p>
-    </section>
-    </section>
-    <section id="longStrategyResearch">
-      <h2>策略與跨市場研究</h2>
-      <section id="strategyResearch"><h2>模型＋持有策略歷史研究</h2><p class="note" id="strategyResearchMeta">載入策略回測中…</p><div style="overflow-x:auto"><table><thead><tr><th>候選模型</th><th>報酬門檻</th><th>策略累積報酬</th><th>買進持有</th><th>最大回撤</th><th>交易次數</th></tr></thead><tbody id="strategyResearchRows"><tr><td colspan="6">載入中…</td></tr></tbody></table></div><p class="note">研究假設：模型偏正向分類後，下一交易日收盤建立假設部位；達到門檻或最多持有 20 個交易日退出。已計入每次進出場成本；不代表盤中可成交價格、未來報酬或交易指示。不同模型的樣本期間可能不同，不能直接橫向排名。</p></section>
-      <section hidden id="multiMarketResearch"><h2>其他市場樣本外研究</h2><p class="note" id="multiMarketMeta">載入獨立市場研究資料中…</p><div id="multiMarketRows" class="mcs"></div><p class="note">美國 S&P 500、Nasdaq Composite、日本 Nikkei 225、韓國 KOSPI。各市場獨立建模，至少使用 500 個交易日訓練，每 5 個目標市場交易日重新訓練；跨市場特徵至少落後一個目標市場交易日。只呈現樣本外研究統計，不是交易訊號或未來表現保證。</p></section>
-    </section>
+  <div class="stack">
+    <section class="card"><p class="section-label">台股／臺指期自動行情</p><h2 class="card-title">依時段自動切換</h2>
+      <div id="quoteRows"><p class="small">行情載入中…</p></div><p class="small">日盤加權指數／夜盤臺指期自動切換；報價可能延遲，以更新時間為準。</p>
+      <div class="btnrow"><button type="button" id="reloadBtn">↻ 更新</button></div><p class="small" id="reloadMsg"></p></section>
+    <div class="grid2">
+      <section class="card"><p class="section-label">美股最新可取得行情</p><h2 class="card-title">隔夜市場</h2>
+        <div id="usRows"><p class="small">美股行情載入中…</p></div><p class="small">Yahoo Finance，可能延遲；休市顯示最近時段。</p></section>
+      <section class="card"><details><summary>各層訊號與影響變量 <span class="hint"></span></summary>
+        <div id="layerRows"><p class="small">載入中…</p></div></details></section>
+    </div>
+    <section class="card"><details><summary>歷史回測（滾動式、已扣成本） <span class="hint"></span></summary>
+      <div id="backtestRows"><p class="small">載入中…</p></div></details></section>
+    <section class="card"><p class="section-label">新聞綜合分析</p><h2 class="card-title">主題與事件脈絡</h2>
+      <p class="small">新聞標題與綜合分數僅供參考，不代表因果或買賣訊號。</p><div id="newsRows"><p class="small">新聞載入中…</p></p></section>
   </div>
+  </div><!-- /view-daily -->
 
-  <div id="tab-test" hidden>
-    <section>
-      <h2>模型測試與研究</h2>
-      <p class="note">此頁集中呈現模型實驗、樣本外比較、穩健性檢查、新聞增強研究及策略回測。候選模型不會自動取代正式模型。</p>
-    </section>
-    <section id="trialPointForecasts">
-      <h2>測試模型預測</h2>
-      <p class="note" id="trialForecastMeta">等待最新研究候選預測資料…</p>
-      <div id="trialForecastCards"></div>
-      <p class="note">此區為獨立研究候選：Ridge α=10 與 α=100，與正式模型 α=25 使用相同特徵及時間切分規則，但分開訓練與呈現。歷史 MAE、持平基準及命中率均來自各候選自己的樣本外預測；數值不代表未來表現或買賣指示。</p>
-    </section>
-    <div id="testResearchMount"></div>
-  </div>
 
-  <div id="tab-stock" hidden>
-    <section><h2>個股／ETF 中長期研究</h2>
-      <p><input class="inp" id="code" placeholder="代號，如 2330、0050、00679B" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" aria-label="個股或 ETF 代號"><button class="btn" id="go">查詢</button></p>
-      <p class="note">支援純數字及英數混合代號，例如 0050、006208、00679B；不限制四位數。</p>
-      <div id="stockOut"><p class="note">輸入代號後查詢個股／ETF 歷史資料、1 個月／3 個月／6 個月研究估計及財報參考。</p></div><div id="stockHistory" class="note" style="margin-top:12px"></div></section>
-  </div>
+  <div class="view" id="view-weekly" hidden><div class="stack" style="margin-top:0">
+    <section class="card"><p class="section-label">長線歷史統計</p><h2 class="card-title">持有期間正報酬比例</h2>
+      <div style="overflow-x:auto"><table><thead><tr><th>期間</th><th>不重疊／逐日樣本</th><th>正報酬比例</th><th>Wilson 95%</th><th>平均／中位數</th><th>10%～90%</th></tr></thead>
+      <tbody id="weeklyRows"><tr><td colspan="6">載入中…</td></tr></tbody></table></div>
+      <p class="small">逐日觀察彼此重疊、不可視為獨立樣本；歷史統計不代表未來機率。</p></section>
+    <div class="grid2">
+      <section class="card"><p class="section-label">長線模型研究估計</p><h2 class="card-title">1／3／6 個月</h2>
+        <div id="weeklyModelRows"><p class="small">載入中…</p></div><p class="small">研究候選未取代正式模型，不是買賣指示。</p></section>
+      <section class="card"><p class="section-label">目前表現最佳的測試模型</p><h2 class="card-title">同日期 OOS 比較</h2>
+        <div id="researchRows"><p class="small">載入中…</p></div></section>
+    </div>
+    <section class="card"><details><summary>中長期與跨市場研究（原測試頁） <span class="hint"></span></summary>
+      <p class="small">中長期市場研究、台股模型改良實驗（同日期比較、穩健性、候選實驗表）、新聞增強研究模型；策略＋持有歷史研究（門檻／最多 20 日退出、含成本）；其他市場 OOS：S&amp;P 500、Nasdaq、Nikkei 225、KOSPI，獨立建模。日期區間不同的模型不可直接比較，候選不會自動取代正式模型。</p></details></section>
+  </div></div>
 
-  <div id="tab-settings" hidden>
-    <section><h2>Gemini 個人帳號視窗</h2>
-      <p>按下按鈕會另外開啟 Gemini 視窗，你可以在裡面登入自己的 Google 帳號並使用 Gemini。網站不會取得你的 Google 密碼，也不需要 API Key。</p>
-      <p><button class="btn" id="openGeminiSettings" type="button">開啟 Gemini 視窗</button> <button class="btn" id="copyNews" type="button">複製目前新聞資料</button></p>
-      <p class="note" id="geminiMsg">先開啟 Gemini 並登入自己的帳號；複製新聞後，到 Gemini 視窗貼上即可。電腦瀏覽器會嘗試開啟獨立小視窗；iPhone/iPad 可能依 Safari 設定改以新分頁開啟。</p>
-    </section>
-    <section><h2>ChatGPT 個人帳號視窗</h2>
-      <p>按下按鈕會另外開啟 ChatGPT，你可以登入自己的 OpenAI 帳號。網站不會取得你的帳號密碼，也不需要 API Key。</p>
-      <p><button class="btn" id="openChatGPTSettings" type="button">開啟 ChatGPT</button> <button class="btn" id="copyNewsChatGPT" type="button">複製目前新聞資料</button></p>
-      <p class="note" id="chatgptMsg">複製資料後，到 ChatGPT 聊天室貼上即可；iPhone/iPad 可能以新分頁開啟。</p>
-    </section>
-    <section id="srv" hidden><h2>伺服器</h2>
-      <p class="note" id="autoMsg"></p>
-      <p><button class="btn" data-run="all">立即更新行情與新聞</button></p>
-      <p class="note" id="job"></p>
-      <p><button class="btn" id="exp">匯出單一 HTML 檔</button> <a href="/export" download>或直接下載</a></p>
-      <p class="note" id="expMsg">內嵌目前資料，可直接雙擊開啟或上傳到任何靜態空間，不含你的金鑰。</p></section>
-    <section id="taiwanQuality"><h2>台股資料品質</h2>
-      <p class="note" id="taiwanQualityMeta">讀取台股資料品質狀態中…</p>
-      <div style="overflow-x:auto"><table><thead><tr><th>資料類別</th><th>來源</th><th>最新日期</th><th>有效筆數</th><th>狀態</th></tr></thead><tbody id="taiwanQualityRows"><tr><td colspan="5">載入中…</td></tr></tbody></table></div>
-      <p class="note">僅顯示台股資料來源、完整有效筆數與最新日期；盤後資料可能尚未公布，快速啟動流程不代表完整資料已更新。</p>
-    </section>
-  </div>
+  <div class="view" id="view-stock" hidden>
+    <div class="stocks-grid">
+      <section class="card" aria-label="個股搜尋與自選清單">
+        <p class="section-label">個股 · 自選清單</p>
+        <input class="search" id="stockSearch" type="search" placeholder="搜尋代號或名稱，如 2330" aria-label="搜尋個股">
+        <div class="watchlist" id="watchlist"></div>
+        <p class="small">輸入代號後按 Enter 查詢；自選清單存本機瀏覽器。</p>
+      </section>
+      <section class="card" aria-label="個股詳情">
+        <p class="section-label" id="stockTitle">—</p>
+        <div class="quote-price tnum" id="stockPrice">—</div>
+        <p class="small tnum" id="stockChange" style="font-size:15px"></p>
+        <div id="stockQuoteRows" style="margin-top:8px"></div><div id="stockModelRows" style="margin-top:8px"></div>
+        <div class="hero-side">
+          <div class="lamp-row"><span class="lamp strong" id="stockLampDot"></span><span id="stockLampText">—</span></div>
+          <div class="meter"><i id="stockProbBar" style="width:0%"></i></div>
+          <div class="small tnum" id="stockProbText" style="margin:0"></div>
+          <p class="reason" id="stockReason" style="margin-top:12px"></p>
+        </div>
+        <div id="stockIndexRows" style="margin-top:8px"></div>
+        <p class="small">個股盤中訊號後端未產出，燈號不顯示；下方為既有中長期研究模型（1／3／6 個月），未驗證前僅供參考。</p>
+      </section>
+    </div>
+    <section class="card" style="margin-top:16px"><p class="section-label">個股／ETF 中長期研究</p><h2 class="card-title">查詢與研究估計</h2>
+      <p class="small">支援純數字及英數混合代號（2330、0050、006208、00679B，不限四位數）；後端仍支援：10 年日線、Beta、20 日動能、60 日波動、1／3／6 個月正報酬機率（校準後）與研究分類、近期趨勢訊號、歷史 1／3／6 個月統計、財報參考（ETF 不顯示財報）。上方搜尋即查詢入口，經 /api/stock/jobs 非同步查詢。</p></section>
+  </div><!-- /view-stock-close -->
 
-  <p class="note">研究用途，不構成投資建議。三日點位與歷史樣本外誤差不代表未來；新聞與 AI 分數目前只供參考，沒有納入三日點位模型。</p>
+  <div class="view" id="view-settings" hidden><div class="stack" style="margin-top:0">
+    <!-- 帳號（角色由 /api/me 決定） -->
+    <section class="card" aria-label="帳號">
+      <p class="section-label">帳號</p>
+      <div class="account-head">
+        <span class="avatar" id="accountAvatar" aria-hidden="true">藍</span>
+        <div>
+          <h2 class="card-title" style="margin:0" id="accountName">載入帳號中…</h2>
+          <p class="small" style="margin:4px 0 8px" id="accountEmail">—</p>
+          <span class="badge admin" id="accountRoleBadge">管理員 · 已核准</span>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px"><span>登入方式</span><b>Google</b></div>
+      <div class="row"><span>存取狀態</span><b id="accountStatus">已核准</b></div>
+      <div class="btnrow">
+        <button type="button" class="danger" id="logoutBtn">Google 登出</button>
+      </div>
+      <p class="small" id="logoutMsg" role="status"></p>
+    </section>
+
+    <!-- 普通使用者：外觀 -->
+    <section class="card" aria-label="外觀">
+      <p class="section-label">一般</p><h2 class="card-title">外觀</h2>
+      <div class="row"><span>深色／淺色模式</span><b id="appearanceState">自動（跟隨系統）</b></div>
+      <div class="btnrow"><button type="button" id="appearanceBtnSettings">切換外觀：自動</button></div>
+      <p class="small">與頁首外觀按鈕同步；自動模式跟隨系統。</p>
+    </section>
+
+    <div class="grid2">
+      <section class="card"><p class="section-label">設定</p><h2 class="card-title">Gemini 個人帳號視窗</h2>
+        <p class="small">開啟 Gemini 登入自己的帳號；網站不取得密碼、不需 API Key。</p>
+        <div class="btnrow"><button type="button" data-open="https://gemini.google.com">開啟 Gemini 視窗</button><button type="button" class="copyNews">複製目前新聞資料</button></div></section>
+      <section class="card"><p class="section-label">設定</p><h2 class="card-title">ChatGPT 個人帳號視窗</h2>
+        <p class="small">開啟 ChatGPT 登入自己的帳號；網站不取得密碼、不需 API Key。</p>
+        <div class="btnrow"><button type="button" data-open="https://chatgpt.com">開啟 ChatGPT</button><button type="button" class="copyNews">複製目前新聞資料</button></div></section>
+    </div>
+    <p class="small" id="copyMsg" role="status"></p>
+
+    <!-- 管理員限定：使用者管理（舊 /admin 頁還原進設定頁） -->
+    <section class="card admin-only" id="adminUsersCard" aria-label="使用者管理（管理員限定）">
+      <p class="section-label">管理員限定</p><h2 class="card-title">使用者管理</h2>
+      <p class="small">只有管理員能操作。核准後可使用網站；拒絕或撤銷後會立即失去存取權。核准後可使用網站；拒絕或撤銷後立即失去存取權。</p>
+      <p class="small" id="adminUsersCount" role="status"></p>
+      <div id="adminUsersList"></div>
+      <p class="small" id="adminUsersMsg" role="status"></p>
+    </section>
+
+    <!-- 管理員限定：伺服器操作（舊設定頁 #srv 還原） -->
+    <section class="card admin-only" id="adminServerCard" aria-label="伺服器（管理員限定）">
+      <p class="section-label">管理員限定</p><h2 class="card-title">伺服器</h2>
+      <p class="small" id="autoMsg">自動更新狀態載入中…</p>
+      <div class="btnrow"><button type="button" id="serverUpdateBtn">立即更新行情與新聞</button></div>
+      <p class="small" id="jobMsg" role="status"></p>
+      <div class="btnrow"><button type="button" id="exportBtn">匯出單一 HTML 檔</button></div>
+      <p class="small" id="exportMsg" role="status">內嵌目前資料的單一 HTML，不含金鑰。</p>
+    </section>
+
+    <!-- 管理員限定：台股資料品質（舊設定頁表格還原） -->
+    <section class="card admin-only" id="adminQualityCard" aria-label="台股資料品質（管理員限定）">
+      <p class="section-label">管理員限定</p><h2 class="card-title">台股資料品質</h2>
+      <p class="small"><span id="qualityMsg">載入中…</span></p>
+      <div style="overflow-x:auto"><table><thead><tr><th>資料類別</th><th>來源</th><th>最新日期</th><th>有效筆數</th><th>狀態</th></tr></thead>
+      <tbody id="qualityRows"><tr><td colspan="5">載入中…</td></tr></tbody></table></div>
+      <p class="small">僅顯示台股資料來源、完整有效筆數與最新日期；盤後資料可能尚未公布，快速啟動流程不代表完整資料已更新。</p>
+    </section>
+
+    <section class="card"><details><summary>研究候選（原測試頁） <span class="hint"></span></summary>
+      <p class="small">測試模型預測：Ridge α=10／100 vs 正式 α=25，相同特徵與時間切分、分開訓練；MAE／持平基準／命中率為各自 OOS。集中模型實驗、樣本外比較與穩健性檢查；候選不會自動取代正式模型。Shadow 四組對照在「三日預測」頁。</p>
+      <div id="trialRows"><p class="small">載入中…</p></div></details></section>
+  </div></div>
+  <nav class="tabbar" id="tabbar" role="tablist" aria-label="底部切換欄（可按住拖曳選取）">
+    <span class="tab-pill" id="tabPill" aria-hidden="true"><span class="tab-refract" id="tabRefract"></span></span>
+    <button type="button" role="tab" data-view="daily" aria-selected="true"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 20.5h17"/><path d="M4 16.5 8.5 11l3.2 2.6L17.5 7"/><path d="M13.8 6.6h4v4"/></svg></span>三日預測</button>
+    <button type="button" role="tab" data-view="weekly" aria-selected="false"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 9.8h17"/><path d="M8 3v4M16 3v4"/><path d="M7 16.8l3-2.4 2.4 1.7L16.5 13"/></svg></span>長線</button>
+    <button type="button" role="tab" data-view="stock" aria-selected="false"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 20.5V6.8A1.8 1.8 0 0 1 6.8 5h6.4A1.8 1.8 0 0 1 15 6.8v13.7"/><path d="M15 10h2.2A1.8 1.8 0 0 1 19 11.8v8.7"/><path d="M3.5 20.5h17"/><path d="M8.2 8.8h.01M11.8 8.8h.01M8.2 12.2h.01M11.8 12.2h.01M8.2 15.6h.01M11.8 15.6h.01"/></svg></span>個股</button>
+    <button type="button" role="tab" data-view="settings" aria-selected="false"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.2v2.6M12 18.2v2.6M3.2 12h2.6M18.2 12h2.6M5.8 5.8l1.8 1.8M16.4 16.4l1.8 1.8M18.2 5.8l-1.8 1.8M7.6 16.4l-1.8 1.8"/></svg></span>設定</button>
+  </nav>
+  <footer>研究參考，不構成投資建議。漲跌色依台股慣例：紅漲、綠跌，燈號同時保留文字標籤。</footer>
 </main>
-<nav class="tabs"><button class="on" data-t="daily">📈<br>三日預測</button><button data-t="weekly">📊<br>長線</button><button data-t="test">🧪<br>測試</button><button data-t="stock">🔎<br>個股</button><button data-t="settings">⚙️<br>設定</button></nav>
+
 <script>
-/* 將完整測試研究區移入獨立「測試」分頁，避免長線頁面過度擁擠。 */
-(function mountTestResearch() {
-  const research = document.getElementById("longModelResearch");
-  const strategy = document.getElementById("longStrategyResearch");
-  const mount = document.getElementById("testResearchMount");
-  if (research && strategy && mount) {
-    research.hidden = false;
-    strategy.hidden = false;
-    mount.append(research, strategy);
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=(x,d=2)=>x==null||!isFinite(Number(x))?"—":Number(x).toLocaleString("zh-TW",{maximumFractionDigits:d,minimumFractionDigits:d});
+const pct=(x,d=2)=>x==null||!isFinite(Number(x))?"—":(Number(x)>=0?"+":"")+Number(x).toFixed(d)+"%";
+const cls=x=>Number(x)>.05?"up":Number(x)<-.05?"down":"flat";
+const row=(a,b,c="")=>`<div class="row"><span>${esc(a)}</span><b class="${c}">${esc(b)}</b></div>`;
+async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(u+" HTTP "+r.status);return r.json()}
+async function postJSON(u,body){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"dash"},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d}
+let SIGNALS=null,NEWS=null;
+
+function renderSignals(s){
+ SIGNALS=s;const f=s.forecast||{},router=f.regime_router||{};
+ const sessions=(router.sessions&&router.sessions.length?router.sessions:f.sessions)||[];
+ const d1=sessions[0]||{},ret=d1.predicted_return_pct;
+ $("asof").textContent="盤前訊號 · 資料日期 "+(f.asof||s.asof||"—")+(s.demo?"（示範資料）":"");
+ $("freshness").textContent="基準收盤 "+num(f.base_close??s.market?.close,2);
+ const label=ret==null?(s.signal||"資料不足"):ret>.05?"偏多":ret<-.05?"偏空":"中性";
+ const sig=$("mainSignal");sig.textContent=label+(ret==null?"":" "+pct(ret));sig.className="signal "+cls(ret||0);
+ $("mainReason").textContent="D+1 預期收盤 "+num(d1.forecast_close,0)+" 點"+(d1.target_date?"（"+d1.target_date+"）":"")+"；正式模型未切換，shadow 並行驗證中。";
+ const lamp=ret==null?["—","weak"]:Math.abs(ret)>=.5?["強訊號","strong"]:Math.abs(ret)>=.2?["中訊號","medium"]:["弱訊號","weak"];
+ $("lampText").textContent=lamp[0];$("lampDot").className="lamp "+lamp[1];
+ if(typeof s.prob_up==="number"){$("probBar").style.width=(s.prob_up*100)+"%";$("probText").textContent="上漲機率 "+Math.round(s.prob_up*100)+"%";}
+ else{$("probBar").style.width="0%";$("probText").textContent="方向機率：待串接（後端未提供校準機率）";}
+ $("horizons").innerHTML=sessions.length?sessions.map((h,i)=>{
+  const v=h.validation||h.routed_forecast_validation||{};
+  return `<article class="horizon"><div><p class="section-label" style="margin:0">D+${h.horizon_sessions||i+1}${h.target_date?" · "+esc(h.target_date):""}</p>
+  <div class="ret ${cls(h.predicted_return_pct||0)} tnum">${pct(h.predicted_return_pct)}</div></div>
+  <p>預期收盤 ${num(h.forecast_close,0)} 點<br>OOS MAE ${num(v.mae_points,1)} 點（n=${v.oos_samples??"—"}）</p></article>`}).join("")
+  :'<p class="small">三日預測資料不足或待串接。</p>';
+ // shadow: no endpoint yet
+ $("shadowBody").innerHTML='<tr><td colspan="4">待串接：shadow 每日紀錄尚未提供前端 API（2026-12-14 起計）</td></tr>';
+ const bt=s.backtest||s.legacy_direction_model?.backtest||{};
+ const hist=[];
+ if(bt.direction_acc!=null)hist.push(["方向準確率",bt.direction_acc]);
+ if(bt.hold_win_rate!=null)hist.push(["持有勝率",bt.hold_win_rate]);
+ const v1=(d1.validation||d1.routed_forecast_validation||{});
+ if(v1.within_0_7_pct_pct!=null)hist.push(["D+1 ±0.7% 命中率",v1.within_0_7_pct_pct]);
+ $("history").innerHTML=hist.length?hist.map(r=>`<div class="bar"><span>${esc(r[0])}</span><span class="track"><i style="width:${Math.min(100,r[1])}%"></i></span><b>${num(r[1],1)}%</b></div>`).join("")
+  +`<p class="small">樣本 ${bt.days??v1.oos_samples??"—"} 日；歷史不保證未來。</p>`:'<p class="small">歷史表現待串接。</p>';
+ const layers=s.layers||{};
+ $("layerRows").innerHTML=Object.keys(layers).length?Object.entries(layers).map(([k,v])=>row(k,num(v,3),cls(v))).join("")
+  +(s.features||[]).slice(0,8).map(x=>row(x.name,num(x.contrib,3),cls(x.contrib))).join("")
+  :'<p class="small">各層訊號待串接（正式 signals.json 未提供 layers）。</p>';
+ $("backtestRows").innerHTML=bt.days?row("回測天數",bt.days)+row("交易次數",bt.trades??"—")+row("方向準確率",num(bt.direction_acc,1)+"%")
+  +row("策略年化",pct(bt.strategy?.annual,1))+row("策略最大回撤",pct(bt.strategy?.max_dd,1))+row("買進持有年化",pct(bt.buyhold?.annual,1))
+  :'<p class="small">回測資料待串接。</p>';
+ const cand=f.research_candidates||[];
+ $("trialRows").innerHTML=cand.length?cand.map(c=>row(c.model_version||("Ridge α="+c.ridge_alpha),
+   (c.sessions||[]).map(x=>pct(x.predicted_return_pct)).join(" / "))).join(""):'<p class="small">研究候選待串接。</p>';
+ $("researchRows").innerHTML=row("正式模型",f.model_version||"—")+row("狀態",f.status||"—")+row("方法",f.method||"direct Ridge");
+ renderIntraday();
+}
+function renderIntraday(q){
+ const f=SIGNALS?.forecast||{},sessions=(f.regime_router?.sessions?.length?f.regime_router.sessions:f.sessions)||[],d1=sessions[0]||{};
+ const price=q?.last,remain=(price&&d1.forecast_close)?(d1.forecast_close/price-1)*100:null;
+ $("intradayRows").innerHTML=row("目前指數／行情",price?num(price,2):"載入中…")
+  +row("剩餘預測空間（至 D+1 預期）",remain==null?"待串接":pct(remain),cls(remain||0))
+  +row("同向機率","待串接（盤中修正模組未上線）")
+  +row("預期收盤",d1.forecast_close?num(d1.forecast_close,0)+" 點":"—")
+  +row("失效條件","待串接（門檻未回測，不顯示假條件）")
+  +row("行情時間",q?.time||"—");
+ $("freshDot").classList.toggle("stale",!q);
+}
+async function loadQuote(){
+ try{const q=await getJSON("/api/quote");
+  $("quoteRows").innerHTML=row(q.label||"行情",num(q.last,2))+row("漲跌",num(q.change,2)+"（"+pct(q.pct)+"）",cls(q.pct))
+   +row("時間",q.time||"—")+row("來源",q.source||"—");
+  renderIntraday(q);
+ }catch(e){$("quoteRows").innerHTML='<p class="small">行情暫時無法取得（靜態站無此 API）。</p>';renderIntraday(null)}
+}
+async function loadUS(){
+ try{const d=await getJSON("/api/us-market");
+  $("usRows").innerHTML=(d.items||[]).map(x=>row(x.name,num(x.last,2)+"（"+pct(x.pct)+"）",cls(x.pct))).join("")||'<p class="small">無資料</p>';
+ }catch(e){$("usRows").innerHTML='<p class="small">美股行情暫時無法取得。</p>'}
+}
+async function loadWeekly(){
+ try{const w=await getJSON("weekly.json");const hh=w.horizon_history||{};
+  const keys=[["1m","1 個月（21日）"],["3m","3 個月（63日）"],["6m","6 個月（126日）"]];
+  $("weeklyRows").innerHTML=keys.map(([k,label])=>{const x=hh[k];
+   return x?`<tr><td>${label}</td><td>${x.n??"—"}／${x.overlap_n??"—"}</td><td>${num(x.positive_rate,1)}%</td><td>${x.positive_rate_ci95?num(x.positive_rate_ci95[0],1)+"～"+num(x.positive_rate_ci95[1],1)+"%":"—"}</td><td>${pct(x.mean)}／${pct(x.median)}</td><td>${pct(x.p10,1)}～${pct(x.p90,1)}</td></tr>`
+   :`<tr><td>${label}</td><td colspan="5">待串接</td></tr>`}).join("");
+  $("weeklyModelRows").innerHTML=row("長線分桶",w.bucket||"—")+row("上漲機率",w.prob_up==null?"—":Math.round(w.prob_up*100)+"%")
+   +row("歷史方向準確率",num(w.direction_acc,1)+"%")+row("樣本",w.days??"—")+row("資料日期",w.asof||"—");
+ }catch(e){$("weeklyRows").innerHTML='<tr><td colspan="6">長線資料暫時無法取得</td></tr>'}
+}
+async function loadNews(){
+ try{NEWS=await getJSON("news.json");const agg=NEWS.agg||{};
+  $("newsRows").innerHTML=row("隔日綜合分數",num(agg.next_day?.mean,2))+row("一週綜合分數",num(agg.next_week?.mean,2))
+   +(NEWS.headlines||[]).slice(0,10).map(h=>row(h.tag||h.kind||"新聞",h.title)).join("");
+ }catch(e){$("newsRows").innerHTML='<p class="small">新聞暫時無法取得。</p>'}
+}
+async function loadAll(){
+ try{renderSignals(await getJSON("signals.json"))}
+ catch(e){$("asof").textContent="讀不到 signals.json，請重新整理。"}
+ loadQuote();loadUS();loadWeekly();loadNews();
+}
+$("reloadBtn").addEventListener("click",()=>{$("reloadMsg").textContent="更新中…";loadAll().then(()=>$("reloadMsg").textContent="已更新 "+new Date().toLocaleTimeString("zh-TW"))});
+setInterval(()=>{if(!document.hidden)loadQuote()},30000);
+
+/* 個股：自選存本機，查詢經 /api/stock/jobs */
+let watch=JSON.parse(localStorage.getItem("taiex_watchlist")||'["2330","0050"]');
+function renderWatch(filter=""){
+ const list=watch.filter(c=>!filter||c.includes(filter));
+ $("watchlist").innerHTML=list.length?list.map(c=>`<button type="button" class="stock-row" data-code="${esc(c)}"><span><span class="name">${esc(c)}</span></span><span class="code">點選查詢中長期研究</span></button>`).join("")
+  :'<p class="small">輸入代號按 Enter 查詢並加入自選。</p>';
+ document.querySelectorAll(".stock-row").forEach(b=>b.addEventListener("click",()=>queryStock(b.dataset.code)));
+}
+function renderStock(r){
+ $("stockTitle").textContent=(r.code||"")+" · "+(r.asset_type||"個股")+" · 資料 "+(r.asof||"—");
+ const iq=r.intraday_quote||{};
+ $("stockPrice").textContent=num(iq.price??r.last,2);
+ $("stockChange").textContent=iq.available?("盤中漲跌 "+pct(iq.change_percent)+" · "+(iq.updated_at||iq.trade_time||"")):"最新收盤（盤中報價待串接）";
+ $("stockQuoteRows").innerHTML=row("Beta",num(r.beta))+row("20 日動能",pct(r.mom20,1))+row("60 日波動（年化）",num(r.vol60,1)+"%")
+  +row("歷史樣本",(r.history_sessions??"—")+" 日");
+ $("stockLampText").textContent="個股盤中訊號：未產出（不顯示燈號）";$("stockLampDot").className="lamp weak";
+ $("stockProbBar").style.width="0%";$("stockProbText").textContent="盤中上漲機率：待串接";
+ const hz=r.long_term_model?.horizons||{},hist=r.historical_horizons||{};
+ $("stockModelRows").innerHTML=["1m","3m","6m"].map(k=>{const x=hz[k]||{},h=hist[k]||{};
+  return row(k+" 正報酬機率（研究）",x.estimated_positive_return_probability_pct==null?"資料不足／待串接":num(x.estimated_positive_return_probability_pct,1)+"%")
+   +row(k+" 歷史正報酬比例",h.positive_pct==null?"—":num(h.positive_pct,1)+"%（n="+(h.n??"—")+"）")}).join("")
+  +(r.fundamentals||[]).map(f=>row(f.item,f.value)).join("");
+ $("stockIndexRows").innerHTML=row("與指數關係","Beta "+num(r.beta));
+ $("stockReason").textContent="中長期研究估計未取代正式模型，不是買賣指示。";
+}
+async function queryStock(code){
+ code=String(code||"").trim().toUpperCase();if(!code)return;
+ if(!watch.includes(code)){watch.unshift(code);watch=watch.slice(0,20);localStorage.setItem("taiex_watchlist",JSON.stringify(watch));renderWatch()}
+ $("stockTitle").textContent=code+" 查詢中…";
+ try{
+  const job=await postJSON("/api/stock/jobs",{code});
+  for(let i=0;i<180;i++){
+   await new Promise(r=>setTimeout(r,Math.min(2000+i*500,5000)));
+   const d=await getJSON("/api/stock/jobs/"+encodeURIComponent(job.job_id));
+   if(d.state==="completed"){renderStock(d.result||{});return}
+   if(d.state==="failed")throw new Error(d.error||"分析失敗");
+   $("stockTitle").textContent=code+" "+({starting:"啟動中",queued:"排隊中",running:"分析中"}[d.state]||d.state)+"…";
   }
-})();
-/* 獨立導覽控制器：即使主頁面其他功能發生 JavaScript 錯誤，底部導覽仍可切換。 */
-document.addEventListener("click", function(event) {
-  const button = event.target.closest(".tabs [data-t]");
-  if (!button || button.hidden) return;
-  const key = button.getAttribute("data-t");
-  const panel = document.getElementById("tab-" + key);
-  if (!panel) return;
-  document.querySelectorAll('main > [id^="tab-"]').forEach(function(item) {
-    item.hidden = item !== panel;
-  });
-  document.querySelectorAll(".tabs [data-t]").forEach(function(item) {
-    item.classList.toggle("on", item === button);
-  });
-  window.scrollTo(0, 0);
+  throw new Error("查詢逾時，請稍後再試");
+ }catch(e){$("stockTitle").textContent=code+" 查詢失敗";$("stockReason").textContent=e.message}
+}
+$("stockSearch").addEventListener("input",e=>renderWatch(e.target.value.trim().toUpperCase()));
+$("stockSearch").addEventListener("keydown",e=>{if(e.key==="Enter")queryStock(e.target.value)});
+renderWatch();
+
+/* 設定：帳號/管理員由 /api/me 決定 */
+const STATUS_LABEL={pending:"等待核准",approved:"已核准",rejected:"已拒絕",revoked:"已撤銷"};
+async function loadMe(){
+ let me=null;
+ try{me=await getJSON("/api/me")}catch(e){}
+ const isAdmin=me?.role==="admin";
+ document.querySelectorAll(".admin-only").forEach(el=>el.hidden=!isAdmin);
+ if(me){$("accountName").textContent=me.email||"已登入";$("accountEmail").textContent="Google 登入";
+  $("accountAvatar").textContent=(me.email||"?")[0].toUpperCase();
+  $("accountRoleBadge").textContent=(isAdmin?"管理員":"普通使用者")+" · "+(STATUS_LABEL[me.status]||me.status||"");
+  $("accountRoleBadge").className="badge"+(isAdmin?" admin":"");
+  $("accountStatus").textContent=STATUS_LABEL[me.status]||me.status||"—";
+ }else{$("accountName").textContent="本機／靜態模式";$("accountEmail").textContent="未啟用 Google 登入";
+  $("accountRoleBadge").textContent="普通使用者";$("accountStatus").textContent="—"}
+ if(isAdmin){loadAdminUsers();loadQuality();loadStatus()}
+}
+async function loadAdminUsers(){
+ try{const d=await getJSON("/api/admin/users"),users=d.users||[];
+  $("adminUsersCount").textContent="使用者數量："+users.length;
+  $("adminUsersList").innerHTML=users.map(u=>`<div class="user-row"><div class="user-meta"><b>${esc(u.email)}</b>
+   <p class="small">${esc(u.role)} · ${esc(STATUS_LABEL[u.status]||u.status)}</p></div>
+   ${u.role==="admin"?'<span class="badge admin">管理員</span>':'<div class="btnrow" style="margin:0">'+
+    ["approved","rejected","revoked"].map(st=>`<button type="button" data-email="${esc(u.email)}" data-status="${st}" ${u.status===st?"disabled":""}>${{approved:"核准",rejected:"拒絕",revoked:"撤銷"}[st]}</button>`).join("")+"</div>"}</div>`).join("");
+  document.querySelectorAll("[data-email]").forEach(b=>b.addEventListener("click",async()=>{
+   if(!confirm("確定將 "+b.dataset.email+" 設為 "+STATUS_LABEL[b.dataset.status]+"？"))return;
+   try{await postJSON("/api/admin/users",{email:b.dataset.email,status:b.dataset.status});
+    $("adminUsersMsg").textContent="已更新。";loadAdminUsers()}
+   catch(e){$("adminUsersMsg").textContent="更新失敗："+e.message}
+  }));
+ }catch(e){$("adminUsersMsg").textContent="無法讀取使用者清單："+e.message}
+}
+async function loadQuality(){
+ try{const d=await getJSON("/api/taiwan-data-status");$("qualityMsg").textContent="檢查時間："+(d.updated_at||"—");
+  const names={TAIEX:"加權指數",institutional:"三大法人",margin:"融資融券",futures:"期貨"};
+  $("qualityRows").innerHTML=Object.entries(d.layers||{}).map(([k,v])=>`<tr><td>${esc(names[k]||k)}</td><td>${esc(v.source||"—")}</td><td>${esc(v.latest_date||"—")}</td><td>${v.valid_rows??"—"}</td><td>${v.coverage_pct==null?"—":num(v.coverage_pct,1)+"%"}</td></tr>`).join("");
+ }catch(e){$("qualityMsg").textContent="資料品質狀態暫時無法取得："+e.message}
+}
+async function loadStatus(){
+ try{const d=await getJSON("/api/status");
+  $("autoMsg").textContent="自動更新："+(d.auto?"啟用":"未啟用")+"；目前"+(d.running?("執行中（"+d.running+"）"):"閒置")+(d.readonly?"；唯讀模式":"");
+ }catch(e){$("autoMsg").textContent="伺服器狀態暫時無法取得。"}
+}
+$("logoutBtn").addEventListener("click",()=>{location.href="/auth/logout"});
+$("serverUpdateBtn").addEventListener("click",async()=>{
+ $("jobMsg").textContent="啟動更新中…";
+ try{await postJSON("/api/run",{what:"all"});$("jobMsg").textContent="已啟動，稍後重新整理查看。";loadStatus()}
+ catch(e){$("jobMsg").textContent="啟動失敗："+e.message}
 });
+$("exportBtn").addEventListener("click",()=>{location.href="/export";$("exportMsg").textContent="匯出下載中…"});
+document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>window.open(b.dataset.open,"_blank","noopener")));
+document.querySelectorAll(".copyNews").forEach(b=>b.addEventListener("click",async()=>{
+ const msg=$("copyMsg");
+ try{await navigator.clipboard.writeText(NEWS?.prompt||JSON.stringify(NEWS?.headlines||[],null,2));msg.textContent="已複製新聞資料，貼到開啟的視窗即可。"}
+ catch(e){msg.textContent="此瀏覽器不允許自動複製。"}
+}));
+const shadowDetails=$("shadowDetails"),desktopMQ=window.matchMedia("(min-width:1024px)");let shadowTouched=false;
+shadowDetails.addEventListener("toggle",()=>{shadowTouched=true});
+function syncShadow(){if(!shadowTouched)shadowDetails.open=desktopMQ.matches}syncShadow();
+if(desktopMQ.addEventListener)desktopMQ.addEventListener("change",syncShadow);
+loadMe();loadAll();
+
+/* 外觀：自動（跟隨系統）→ 淺色 → 深色 循環 */
+const appearanceBtn=$("appearanceBtn");
+const modes=[["","自動"],["light","淺色"],["dark","深色"]];
+let modeIdx=0;
+appearanceBtn.addEventListener("click",()=>{
+ modeIdx=(modeIdx+1)%modes.length;
+ const [value,label]=modes[modeIdx];
+ if(value) document.documentElement.dataset.appearance=value;
+ else delete document.documentElement.dataset.appearance;
+ appearanceBtn.textContent="外觀："+label;
+});
+
+const appearanceBtnSettings=$("appearanceBtnSettings");
+function syncAppearanceLabels(){const label=modes[modeIdx][1];appearanceBtn.textContent="外觀："+label;
+ appearanceBtnSettings.textContent="切換外觀："+label;
+ $("appearanceState").textContent=label==="自動"?"自動（跟隨系統）":label;}
+appearanceBtnSettings.addEventListener("click",()=>{appearanceBtn.click();});
+appearanceBtn.addEventListener("click",syncAppearanceLabels);syncAppearanceLabels();
+/* ---------- 頁面切換：底部四欄 tab bar，按住拖曳選取 ----------
+   點按直接切換；按住（touch/mouse）拖曳滑過欄位即時高亮＋膠囊跟隨，
+   放開才切換到停留欄位，取消拖曳回到原欄位。鍵盤仍可用 Tab+Enter。 */
+const VIEWS=["daily","weekly","stock","settings"];
+const tabbar=$("tabbar"), tabPill=$("tabPill"), tabRefract=$("tabRefract");
+const tabButtons=[...tabbar.querySelectorAll("[data-view]")];
+let currentView="daily";
+/* Clone every tab (icon+label) into the glass pill: this layer is what
+   gets magnified/displaced, so the icon under the pill looks refracted
+   through thick glass instead of sitting sharp on top of it. */
+tabButtons.forEach(b=>{
+ const item=document.createElement("span");
+ item.className="refract-item"; item.innerHTML=b.innerHTML;
+ tabRefract.appendChild(item);
+});
+let pillX=0, pillW=0;
+function syncRefract(magnify){
+ /* Strip aligns 1:1 with the real tabs (left = -pillX inside the pill,
+    whose own left edge sits at pillX in tabbar coords), then scales
+    about the pill centre: centre icon grows in place, neighbours are
+    pushed outward and clipped at the rim, like a real lens. */
+ tabRefract.style.width=tabbar.clientWidth+"px";
+ tabRefract.style.height=tabButtons[0].offsetHeight+"px";
+ tabRefract.style.left=(-pillX)+"px";
+ tabRefract.style.top=(tabButtons[0].offsetTop-tabPill.offsetTop)+"px";
+ tabRefract.style.transformOrigin=(pillX+pillW/2)+"px 50%";
+ tabRefract.style.transform="scale("+magnify+","+(1+(magnify-1)*0.82)+")";
+}
+function movePill(btn){
+ if(!btn) return;
+ pillX=btn.offsetLeft; pillW=btn.offsetWidth;
+ tabPill.style.width=pillW+"px";
+ tabPill.style.transform="translateX("+pillX+"px)";
+ syncRefract(1); /* resting: no magnification, clone layer hidden */
+}
+function switchView(name){
+ if(name==="index") name="daily"; if(name==="stocks") name="stock";
+ if(name==="test") name="weekly"; /* 測試頁已移除，舊連結導向長線 */
+ if(!VIEWS.includes(name)) name="daily";
+ currentView=name;
+ VIEWS.forEach(v=>{$("view-"+v).hidden=v!==name;});
+ tabButtons.forEach(b=>{b.setAttribute("aria-selected",String(b.dataset.view===name));b.classList.remove("is-preview");});
+ movePill(tabButtons.find(b=>b.dataset.view===name));
+ if(location.hash!=="#"+name) history.replaceState(null,"","#"+name);
+ window.scrollTo({top:0,behavior:"instant"});
+}
+let drag=null, suppressClick=false;
+function tabIndexFromX(clientX){
+ const r=tabbar.getBoundingClientRect();
+ const x=Math.min(Math.max(clientX-r.left,0),r.width);
+ let best=0,bestDist=Infinity;
+ tabButtons.forEach((b,i)=>{const c=b.offsetLeft+b.offsetWidth/2;const d=Math.abs(c-x);if(d<bestDist){bestDist=d;best=i;}});
+ return best;
+}
+function previewTab(i,clientX){
+ tabButtons.forEach((b,j)=>b.classList.toggle("is-preview",j===i));
+ const btn=tabButtons[i], r=tabbar.getBoundingClientRect();
+ /* 膠囊中心跟隨手指，夾在欄位範圍內，放開時吸附到欄位 */
+ const half=btn.offsetWidth/2;
+ const cx=Math.min(Math.max(clientX-r.left,6+half),r.width-6-half);
+ pillX=cx-half; pillW=btn.offsetWidth;
+ tabPill.style.width=pillW+"px";
+ tabPill.style.transform="translateX("+pillX+"px) scale(1.03)";
+ syncRefract(1.30); /* dragging: stronger magnification + displacement */
+}
+tabbar.addEventListener("pointerdown",e=>{
+ if(e.button!==undefined&&e.button!==0) return;
+ drag={id:e.pointerId,startX:e.clientX,index:tabIndexFromX(e.clientX),moved:false};
+ tabbar.setPointerCapture(e.pointerId);
+ /* Press-and-hold without moving stays clean: refraction starts
+    only once the finger actually drags (see pointermove). */
+});
+tabbar.addEventListener("pointermove",e=>{
+ if(!drag||e.pointerId!==drag.id) return;
+ if(!drag.moved&&Math.abs(e.clientX-drag.startX)<=6) return;
+ if(!drag.moved){drag.moved=true;tabbar.classList.add("is-dragging");}
+ drag.index=tabIndexFromX(e.clientX);
+ previewTab(drag.index,e.clientX);
+});
+function endDrag(e,commit){
+ if(!drag||e.pointerId!==drag.id) return;
+ const target=tabButtons[drag.index].dataset.view;
+ suppressClick=drag.moved;
+ drag=null;
+ tabbar.classList.remove("is-dragging");
+ tabButtons.forEach(b=>b.classList.remove("is-preview"));
+ if(commit&&suppressClick) switchView(target); /* dragged: snap + fade to clean */
+ else if(!commit) movePill(tabButtons.find(b=>b.dataset.view===currentView));
+ /* plain tap (no drag): click handler switches, no refraction shown */
+}
+tabbar.addEventListener("pointerup",e=>endDrag(e,true));
+tabbar.addEventListener("pointercancel",e=>endDrag(e,false));
+tabButtons.forEach(b=>b.addEventListener("click",()=>{
+ if(suppressClick){suppressClick=false;return;}
+ switchView(b.dataset.view);
+}));
+window.addEventListener("resize",()=>movePill(tabButtons.find(b=>b.dataset.view===currentView)));
+window.addEventListener("load",()=>movePill(tabButtons.find(b=>b.dataset.view===currentView)));
+switchView(location.hash.slice(1)||"daily");
+
+
 </script>
-<script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const pct = v => (v * 100).toFixed(1) + "%", sc = v => (v > 0 ? "+" : "") + v.toFixed(2);
-const tone = v => v > 0.1 ? "var(--up)" : v < -0.1 ? "var(--down)" : "var(--hold)";
-const SNAP = window.__SNAPSHOT__ || null, seen = {};
-// Render 免費執行個體在同時傳送多份研究資料時可能較慢；避免 12 秒過早取消主要行情請求。
-const FETCH_TIMEOUT_MS = 45000;
-function fetchTimed(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, {...options, signal: controller.signal}).finally(() => clearTimeout(timer));
-}
-const getJSON = name => SNAP && name in SNAP ? Promise.resolve(SNAP[name])
-  : fetchTimed(name + "?t=" + Date.now(), {cache: "no-store"}).then(r => {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.text();
-    }).then(t => { seen[name] = t; return JSON.parse(t); });
-const api = (p, body, timeoutMs = 20000) => fetchTimed(p, body
-  ? {method: "POST", headers: {"X-Requested-With": "dash", "Content-Type": "application/json"}, body: JSON.stringify(body)}
-  : {cache: "no-store"}, timeoutMs).then(async r => {
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || "HTTP " + r.status);
-    return data;
-  });
-if (!SNAP) api("/api/me").then(u => { if (u.role === "admin") $("adminLink").hidden = false; }).catch(() => {});
-
-function divRow(name, v, max) {
-  const w = Math.min(Math.abs(v) / max, 1) * 50;
-  const side = v >= 0 ? "left:50%;background:var(--up)" : "right:50%;background:var(--down)";
-  return `<div class="row"><span>${name}</span><div class="div"><span style="${side};width:${w}%"></span></div><b>${v > 0 ? "+" : ""}${v.toFixed(2)}</b></div>`;
-}
-function bindChartControls(id, prefix, dates, unit) {
-  const el = $(id);
-  const relayout = update => Plotly.relayout(el, update);
-  const setMode = mode => {
-    relayout({dragmode:mode});
-    ["Pan","Zoom"].forEach(name => { const button=$(prefix+name); if(button) button.classList.toggle("active",name.toLowerCase()===mode); });
-  };
-  const getRange = () => {
-    const axis=el._fullLayout&&el._fullLayout.xaxis;
-    if(!axis||!axis.range||axis.range.length!==2)return null;
-    const a=new Date(axis.range[0]).getTime(),b=new Date(axis.range[1]).getTime();
-    return Number.isFinite(a)&&Number.isFinite(b)&&b>a?[a,b]:null;
-  };
-  const zoom = factor => {
-    const range=getRange(); if(!range)return;
-    const center=(range[0]+range[1])/2,half=(range[1]-range[0])*factor/2;
-    relayout({"xaxis.range":[new Date(center-half).toISOString(),new Date(center+half).toISOString()],"yaxis.autorange":true});
-  };
-  const setPreset = preset => {
-    if(!dates||!dates.length)return;
-    const end=new Date(dates[dates.length-1]);
-    if(preset==="all"){relayout({"xaxis.autorange":true,"yaxis.autorange":true});return;}
-    const start=new Date(end);
-    if(preset==="ytd")start.setMonth(0,1);
-    else if(unit==="hours")start.setTime(end.getTime()-Number(preset)*3600000);
-    else if(preset.endsWith("m"))start.setMonth(start.getMonth()-Number(preset.slice(0,-1)));
-    else if(preset.endsWith("y"))start.setFullYear(start.getFullYear()-Number(preset.slice(0,-1)));
-    relayout({"xaxis.range":[start.toISOString(),end.toISOString()],"yaxis.autorange":true});
-  };
-  const bind=(suffix,fn)=>{const b=$(prefix+suffix);if(b)b.onclick=fn;};
-  bind("ZoomIn",()=>zoom(.65));bind("ZoomOut",()=>zoom(1.55));
-  bind("Pan",()=>setMode("pan"));bind("Zoom",()=>setMode("zoom"));
-  bind("Reset",()=>relayout({"xaxis.autorange":true,"yaxis.autorange":true}));
-  if(unit==="hours"){bind("Range1h",()=>setPreset("1"));bind("Range3h",()=>setPreset("3"));bind("RangeAll",()=>setPreset("all"));}
-  else ["1m","3m","6m","ytd","1y","all"].forEach(p=>bind("Range"+p[0].toUpperCase()+p.slice(1),()=>setPreset(p)));
-}
-function drawCurve(c) {
-  const el = $("curve");
-  if (window.Plotly) {
-    Plotly.react(el, [
-      {x:c.dates,y:c.strategy,type:"scatter",mode:"lines",name:"依訊號策略",line:{color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),width:3},hovertemplate:'%{x|%Y-%m-%d}<br>策略：%{y:.3f}<extra></extra>'},
-      {x:c.dates,y:c.buyhold,type:"scatter",mode:"lines",name:"買進持有基準",line:{color:getComputedStyle(document.documentElement).getPropertyValue('--hold').trim(),width:2,dash:'dot'},hovertemplate:'%{x|%Y-%m-%d}<br>基準：%{y:.3f}<extra></extra>'}
-    ], {
-      margin:{l:58,r:18,t:22,b:76}, autosize:true, hovermode:"x unified",
-      dragmode:"pan", paper_bgcolor:"transparent",plot_bgcolor:"transparent",
-      font:{color:getComputedStyle(document.body).color,family:'-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif',size:12},
-      hoverlabel:{bgcolor:getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),font:{color:getComputedStyle(document.body).color},bordercolor:getComputedStyle(document.documentElement).getPropertyValue('--line').trim()},
-      xaxis:{type:"date",showgrid:false,showline:true,linecolor:getComputedStyle(document.documentElement).getPropertyValue('--line').trim(),tickfont:{size:11},rangeslider:{visible:true,thickness:0.08,bgcolor:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),bordercolor:getComputedStyle(document.documentElement).getPropertyValue('--line').trim()},rangeselector:{bgcolor:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),activecolor:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),font:{color:getComputedStyle(document.body).color,size:10},buttons:[
-        {count:1,label:"1月",step:"month",stepmode:"backward"},
-        {count:3,label:"3月",step:"month",stepmode:"backward"},
-        {count:6,label:"6月",step:"month",stepmode:"backward"},
-        {count:1,label:"1年",step:"year",stepmode:"backward"},
-        {step:"all",label:"全部"}]}},
-      yaxis:{title:{text:"累積資產（起始值 = 1）",font:{size:11}},fixedrange:false,gridcolor:getComputedStyle(document.documentElement).getPropertyValue('--line').trim(),zerolinecolor:getComputedStyle(document.documentElement).getPropertyValue('--line').trim(),tickformat:'.2f'},
-      legend:{orientation:"h",y:-0.34,x:0,font:{size:11}},
-      hoverdistance:100,spikedistance:-1
-    }, {responsive:true,scrollZoom:true,displayModeBar:false,displaylogo:false,
-        modeBarButtonsToRemove:["lasso2d","select2d","hoverCompareCartesian","hoverClosestCartesian"]});
-    bindChartControls("curve","curve",c.dates,"dates");
-    return;
-  }
-  const all = c.strategy.concat(c.buyhold), lo = Math.min(...all), hi = Math.max(...all);
-  const X = i => (i / Math.max(1,c.dates.length - 1)) * 600, Y = v => 190 - ((v - lo) / (hi - lo || 1)) * 180;
-  const line = (a, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${a.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" ")}"/>`;
-  el.innerHTML = '<svg viewBox="0 0 600 200" role="img" aria-label="靜態備援線圖">' + line(c.buyhold, "var(--hold)") + line(c.strategy, "var(--accent)") + '</svg>';
-  $("curveReset").hidden = true;
-}
-
-function renderTrialPointForecasts(forecast) {
-  const meta = $("trialForecastMeta");
-  const root = $("trialForecastCards");
-  const candidates = Array.isArray(forecast?.research_candidates) ? forecast.research_candidates : [];
-  if (!candidates.length) {
-    meta.textContent = "目前尚無測試模型預測資料；等待下一次完整資料更新。";
-    root.innerHTML = '<p class="note">候選模型尚未產生預測，或有效訓練樣本不足。</p>';
-    return;
-  }
-  meta.textContent = "基準收盤 " + (forecast.base_close == null ? "—" : Number(forecast.base_close).toLocaleString("zh-TW") + " 點")
-    + "｜資料日期 " + (forecast.asof || "—") + "｜僅供測試，不影響首頁正式模型。";
-  root.innerHTML = candidates.map(candidate => {
-    const alpha = Number(candidate.ridge_alpha);
-    const title = Number.isFinite(alpha) ? "Ridge α=" + alpha : (candidate.model_version || "研究候選模型");
-    const sessions = Array.isArray(candidate.sessions) ? candidate.sessions : [];
-    const cards = [1,2,3].map(h => {
-      const item = sessions.find(x => Number(x.horizon_sessions) === h) || {};
-      const label = item.target_date ? item.target_date + (item.trading_calendar_source === "twse_official" ? "" : "（暫估）") + "（D+" + h + "）" : "交易日期待確認（D+" + h + "）";
-      const pointValid = item.forecast_close != null && Number.isFinite(Number(item.forecast_close));
-      if (item.status !== "research" || !pointValid) {
-        return '<article class="forecast-card"><b>' + label + '</b><div class="forecast-value">資料累積中</div><p class="forecast-meta">有效訓練樣本 ' + Number(item.training_samples || 0).toLocaleString("zh-TW") + '／至少 120</p></article>';
-      }
-      const point = Number(item.forecast_close);
-      const comparison = item.change_vs_previous || null;
-      const direction = comparison && comparison.direction;
-      const color = direction === "up" ? "var(--up)" : direction === "down" ? "var(--down)" : "var(--hold)";
-      const sign = comparison && Number(comparison.points) > 0 ? "+" : "";
-      const changeText = !comparison ? "前一日估計不足，暫無比較" :
-        (direction === "up" ? "上漲" : direction === "down" ? "下跌" : "持平")
-        + " " + sign + Number(comparison.points).toFixed(0) + " 點（" + sign + Number(comparison.pct).toFixed(2) + "%）";
-      const validation = item.validation || {};
-      const mae = validation.mae_points == null ? "樣本不足" : Number(validation.mae_points).toLocaleString("zh-TW") + " 點";
-      const baselineMae = validation.flat_baseline_mae_points == null ? "—" : Number(validation.flat_baseline_mae_points).toLocaleString("zh-TW") + " 點";
-      const hit = validation.within_0_7_pct_pct == null ? "待更新樣本" : Number(validation.within_0_7_pct_pct).toFixed(1) + "%";
-      return '<article class="forecast-card"><b>' + label + '</b><div class="forecast-value" style="color:' + color + '">' + Math.round(point).toLocaleString("zh-TW") + ' 點</div><div class="forecast-change" style="color:' + color + '">' + changeText + '</div><div class="forecast-meta">樣本外 MAE ' + mae + '（持平基準 ' + baselineMae + '）｜±0.7% 命中率 ' + hit + '｜訓練樣本 ' + Number(item.training_samples || 0).toLocaleString("zh-TW") + '</div></article>';
-    }).join("");
-    const state = candidate.status === "research" ? "研究候選・尚未核准取代正式模型" : "資料不足";
-    return '<section class="trial-model-block"><h3>' + esc(title) + '</h3><p class="note">版本 ' + esc(candidate.model_version || "—") + '｜' + state + '</p><div class="forecast-grid">' + cards + '</div></section>';
-  }).join("");
-}
-
-function renderRegimeRouter(router) {
-  const root = $("regimeRouterSummary");
-  if (!router || !Array.isArray(router.sessions) || !router.sessions.length) {
-    root.innerHTML = '<p class="note">四級波動分流器研究資料尚未產生；正式預測不受影響。</p>';
-    return;
-  }
-  const names = {low:"低波動",normal:"正常波動",high:"高波動",extreme:"極高波動"};
-  const cards = router.sessions.map(item => {
-    const horizon = Number(item.horizon_sessions || 0);
-    const label = "D+" + horizon;
-    if (item.status !== "research") {
-      return '<article class="forecast-card"><b>' + label + ' 分流</b><div class="forecast-value">樣本不足</div><p class="forecast-meta">' + Number(item.training_samples || 0).toLocaleString("zh-TW") + ' 筆訓練樣本｜' + esc(item.reason || "等待資料") + '</p></article>';
-    }
-    const probabilities = item.regime_probabilities || {};
-    const probabilityText = ["low","normal","high","extreme"].map(key =>
-      names[key] + " " + (Number(probabilities[key] || 0) * 100).toFixed(1) + "%"
-    ).join("｜");
-    const probabilityLabel = item.probabilities_calibrated ? "校準後狀態機率：" : "未校準分流分數：";
-    const selected = names[item.regime] || item.regime_label || "未分類";
-    const decisionThresholds = item.router_decision_thresholds || {};
-    const thresholdText = "風險升級門檻：高／極高 " + (Number(decisionThresholds.high_extreme || 0.40) * 100).toFixed(1) +
-      "%｜極高 " + (Number(decisionThresholds.extreme || 0.20) * 100).toFixed(1) + "%";
-    const expert = item.expert_used === "global_fallback" ? "全域備援模型" : (names[item.expert_used] || item.expert_used);
-    const validation = item.router_validation || {};
-    const metrics = validation.status === "available"
-      ? "路由樣本外 " + Number(validation.oos_samples || 0).toLocaleString("zh-TW") +
-        " 筆｜Macro-F1 " + (validation.macro_f1 == null ? "—" : (Number(validation.macro_f1) * 100).toFixed(1) + "%") +
-        "｜高／極高召回率 " + (validation.high_extreme_recall == null ? "—" : (Number(validation.high_extreme_recall) * 100).toFixed(1) + "%")
-      : "路由樣本外驗證資料不足";
-    const fallback = item.fallback_reason ? "｜備援：" + esc(item.fallback_reason) : "";
-    const profile = item.historical_magnitude_profile || {};
-    const profileText = profile.status === "available"
-      ? "同類歷史最大單日幅度中位數／90 分位 " + Number(profile.median_abs_move_pct).toFixed(2) + "%／" + Number(profile.p90_abs_move_pct).toFixed(2) +
-        "%｜累積報酬 p10～p90 " + Number(profile.p10_return_pct).toFixed(2) + "%～" + Number(profile.p90_return_pct).toFixed(2) +
-        "%｜歷史達 2%／3%／5% 比例 " + Number(profile.historical_abs_move_exceedance_pct?.["2.0"] || 0).toFixed(1) + "%／" +
-        Number(profile.historical_abs_move_exceedance_pct?.["3.0"] || 0).toFixed(1) + "%／" +
-        Number(profile.historical_abs_move_exceedance_pct?.["5.0"] || 0).toFixed(1) + "%（樣本 " + Number(profile.samples || 0) + "）"
-      : "同類歷史幅度樣本不足";
-    const returnText = Number(item.predicted_return_pct) >= 0 ? "+" : "";
-    const maxDailyMoveText = item.predicted_max_daily_move_pct == null
-      ? "幅度樣本不足" : "預測區間最大單日幅度 " + Number(item.predicted_max_daily_move_pct).toFixed(2) + "%";
-    return '<article class="forecast-card"><b>' + label + '｜分流器選定 ' + selected + '</b>' +
-      '<div class="forecast-value">' + returnText + Number(item.predicted_return_pct).toFixed(2) + '%</div>' +
-      '<p class="forecast-change">實際選用：' + expert + '｜專家訓練樣本 ' + Number(item.expert_training_samples || 0).toLocaleString("zh-TW") + '</p>' +
-      '<p class="forecast-change">' + maxDailyMoveText + '</p>' +
-      '<p class="forecast-meta">' + probabilityLabel + probabilityText + '</p>' +
-      '<p class="forecast-meta">' + thresholdText + '</p>' +
-      '<p class="forecast-meta">分流理由：' + esc(item.routing_reason || "依分流器風險門檻決策") + '</p>' +
-      '<p class="forecast-meta">' + metrics + fallback + '</p>' +
-      '<p class="forecast-meta">' + profileText + '；僅為歷史條件分布參考</p></article>';
-  }).join("");
-  root.innerHTML = '<h3>核心分流器：先判斷波動，再選專家模型</h3>' +
-    '<p class="note">各期限獨立分流，依未來 N 個交易日內最大單日絕對漲跌幅判斷波動狀態；點位預測另採基準收盤至第 N 個交易日的累積報酬。若先前樣本外資料足夠，會逐段校準分流機率；不足時明確標示為未校準分流分數。研究結果不取代正式點位模型。</p>' +
-    '<div class="forecast-grid">' + cards + '</div>';
-}
-
-function renderDaily(d) {
-  $("meta").textContent = "台股最近可用交易日：" + d.asof + "。休市或尚未取得新收盤資料時，沿用最近完整交易日資料。";
-  $("demo").hidden = !d.demo;
-  $("miss").hidden = true;
-  const forecast = d.forecast || {};
-  renderTrialPointForecasts(forecast);
-  renderRegimeRouter(forecast.regime_router);
-  $("regimeRouterSummary").hidden = true;
-  const router = forecast.regime_router || {};
-  const routerSessions = Array.isArray(router.sessions) ? router.sessions : [];
-  const baseClose = Number(forecast.base_close);
-  const updatedAt = d.computed_at ? new Date(d.computed_at) : null;
-  const updatedText = updatedAt && Number.isFinite(updatedAt.getTime())
-    ? updatedAt.toLocaleString("zh-TW", {timeZone:"Asia/Taipei", hour12:false}) : "未知";
-  if (!Number.isFinite(baseClose) || !routerSessions.length) {
-    $("threeDayMeta").textContent = "資料日期 " + (forecast.asof || d.asof || "—") + "｜新四級波動分流模型尚無可用點位資料。";
-    $("threeDayForecast").innerHTML = '<p class="note">新模型資料尚未產生或暫時不可用；為避免混淆，首頁不再自動改顯示舊模型點位。</p>';
-    return;
-  }
-  const names = {low:"低波動",normal:"正常波動",high:"高波動",extreme:"極高波動"};
-  const cards = [1,2,3].map(h => {
-    const item = routerSessions.find(x => Number(x.horizon_sessions) === h) || {};
-    const label = (item.target_date ? item.target_date + "｜" : "") + "D+" + h;
-    if (item.status !== "research" || !Number.isFinite(Number(item.forecast_close))) {
-      return '<article class="forecast-card"><b>' + label + '</b><div class="forecast-value">資料累積中</div><p class="forecast-meta">新模型有效訓練樣本 ' + Number(item.training_samples || 0).toLocaleString("zh-TW") + ' 筆</p></article>';
-    }
-    const point = Number(item.forecast_close);
-    const predictedReturn = Number(item.predicted_return_pct);
-    const direction = Number.isFinite(predictedReturn) ? (predictedReturn > 0 ? "up" : predictedReturn < 0 ? "down" : "hold") : "hold";
-    const color = direction === "up" ? "var(--up)" : direction === "down" ? "var(--down)" : "var(--hold)";
-    const returnText = Number.isFinite(predictedReturn)
-      ? (predictedReturn > 0 ? "+" : "") + predictedReturn.toFixed(2) + "%" : "報酬估計不足";
-    const regime = names[item.regime] || item.regime_label || "未分類";
-    const pointSource = item.point_model_used === "expert_blend"
-      ? "波動專家混合模型"
-      : "新模型框架內的全域 Ridge 備援";
-    const magnitude = item.predicted_max_daily_move_pct == null
-      ? "最大單日波動幅度：樣本不足"
-      : "預測區間最大單日波動幅度 " + Number(item.predicted_max_daily_move_pct).toFixed(2) + "%";
-    const fallback = item.point_model_used === "expert_blend" ? "" :
-      "｜專家效能門檻未通過，點位由全域模型備援";
-    return '<article class="forecast-card"><b>' + label + '｜' + regime + '</b>' +
-      '<div class="forecast-value" style="color:' + color + '">' + Math.round(point).toLocaleString("zh-TW") + ' 點</div>' +
-      '<div class="forecast-change" style="color:' + color + '">' + returnText + '</div>' +
-      '<p class="forecast-meta">點位來源：' + pointSource + fallback + '</p>' +
-      '<p class="forecast-meta">' + magnitude + '</p>' +
-      '<p class="forecast-meta">分流器選定：' + regime + '｜訓練樣本 ' + Number(item.training_samples || 0).toLocaleString("zh-TW") + ' 筆</p>' +
-      (item.fallback_reason ? '<p class="forecast-meta">備援原因：' + esc(item.fallback_reason) + '</p>' : '') +
-      '</article>';
-  }).join("");
-  $("threeDayForecast").innerHTML = cards;
-  $("threeDayMeta").textContent = "基準收盤 " + baseClose.toLocaleString("zh-TW") +
-    " 點｜收盤資料日期 " + (forecast.asof || d.asof || "—") +
-    "｜模型更新時間 " + updatedText + "（台灣）｜模型：" +
-    (router.model_version || "four-regime-router") +
-    "（研究版；專家未達效能門檻時使用新模型框架內的全域 Ridge 備援，不回退顯示舊首頁預測）。";
-
-}
-function renderWeekly(w) {
-  const hh = w.horizon_history || {};
-  const names = [["1m","約 1 個月"],["3m","約 3 個月"],["6m","約 6 個月"]];
-  const valid = names.map(([key,label]) => {
-    const h = hh[key];
-    return h && h.n ? {label, h} : null;
-  }).filter(Boolean);
-  $("horizonRows").innerHTML = names.map(([key,label]) => {
-    const h = hh[key];
-    return h && h.n
-      ? `<tr><td data-label="期間">${label}（${h.days} 日）</td><td data-label="不重疊樣本／逐日觀察">${h.n}${h.sample_note === "樣本偏少，估計不穩定" ? "（偏少）" : ""}／${h.overlap_n ?? "—"}</td><td data-label="歷史正報酬比例（不重疊／逐日）">${h.positive_rate}%／${h.overlap_positive_rate ?? "—"}%</td><td data-label="不重疊樣本 Wilson 95% 參考區間">${(h.positive_rate_ci95 || [null,null]).join("%～")}%</td><td data-label="平均報酬">${h.mean}%</td><td data-label="中位數">${h.median}%</td><td data-label="歷史 10%～90%">${h.p10}% ～ ${h.p90}%</td></tr>`
-      : `<tr><td data-label="期間">${label}</td><td colspan="6">歷史樣本不足</td></tr>`;
-  }).join("");
-  $("horizonNote").textContent = `統計截至 ${w.asof}；點與橫線為不重疊樣本的 Wilson 95% 參考區間，未校正時間序列相依性；不是未來預測。`;
-  const el = $("longChart");
-  if (!valid.length) { el.textContent = "目前沒有足夠的歷史資料可繪製長線統計圖。"; return; }
-  const x = valid.map(v => v.label), y = valid.map(v => Number(v.h.positive_rate));
-  const low = valid.map(v => Math.max(0, Number(v.h.positive_rate) - Number((v.h.positive_rate_ci95 || [v.h.positive_rate,v.h.positive_rate])[0])));
-  const high = valid.map(v => Math.max(0, Number((v.h.positive_rate_ci95 || [v.h.positive_rate,v.h.positive_rate])[1]) - Number(v.h.positive_rate)));
-  const hover = valid.map(v => {
-    const h = v.h, phase = h.phase_positive_rate_range;
-    return `${v.label}<br>歷史正報酬比例：${h.positive_rate}%<br>不重疊樣本：${h.n}<br>逐日重疊觀察：${h.overlap_n ?? "—"}（彼此相關）<br>Wilson 95% 參考區間：${(h.positive_rate_ci95 || []).join("%～")}%<br>不同起點計算範圍：${phase ? phase.join("%～") + "%" : "—"}`;
-  });
-  const compact = window.matchMedia("(max-width: 600px)").matches;
-  if (window.Plotly) {
-    Plotly.react(el, [{x,y,type:"scatter",mode:"markers+text",name:"不重疊樣本正報酬比例",
-      text:y.map(v=>`${v}%`),textposition:"top center",textfont:{size:compact?13:12},
-      marker:{size:compact?13:11,color:getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()},
-      error_y:{type:"data",symmetric:false,array:high,arrayminus:low,visible:true,thickness:compact?2.5:2,width:compact?8:5},
-      customdata:hover,hovertemplate:"%{customdata}<extra></extra>"}],
-      {autosize:true,height:compact?420:360,margin:compact?{l:62,r:14,t:38,b:64}:{l:58,r:20,t:28,b:54},
-       paper_bgcolor:"transparent",plot_bgcolor:"transparent",
-       font:{color:getComputedStyle(document.body).color,size:compact?13:12},
-       xaxis:{title:{text:"歷史觀察期間",standoff:12},showgrid:false,type:"category",automargin:true,tickfont:{size:compact?13:12}},
-       yaxis:{title:{text:"正報酬比例（%）",standoff:8},range:[0,100],ticksuffix:"%",automargin:true,nticks:6,
-         gridcolor:getComputedStyle(document.documentElement).getPropertyValue("--line").trim()},
-       shapes:[{type:"line",xref:"paper",x0:0,x1:1,y0:50,y1:50,line:{color:getComputedStyle(document.documentElement).getPropertyValue("--line").trim(),width:1,dash:"dash"}}],
-       annotations:[{xref:"paper",x:1,y:50,xanchor:"right",yanchor:"bottom",text:"50% 參考線",showarrow:false,font:{size:10,color:getComputedStyle(document.body).color}}],
-       showlegend:false},
-      {responsive:true,displayModeBar:false,displaylogo:false});
-  } else {
-    const xs=y.map((v,i)=>85+i*95), cy=v=>350-v*3;
-    el.innerHTML=`<svg viewBox="0 0 360 420" role="img" aria-label="1、3、6 個月歷史正報酬比例及 Wilson 95% 參考區間"><line x1="42" x2="330" y1="200" y2="200" stroke="var(--line)" stroke-dasharray="4 4"/>${y.map((v,i)=>`<line x1="${xs[i]}" x2="${xs[i]}" y1="${cy(v+high[i])}" y2="${cy(v-low[i])}" stroke="var(--accent)" stroke-width="3"/><circle cx="${xs[i]}" cy="${cy(v)}" r="7" fill="var(--accent)"/><text x="${xs[i]}" y="${cy(v)-16}" text-anchor="middle" fill="currentColor" font-size="13">${v}%</text><text x="${xs[i]}" y="390" text-anchor="middle" fill="currentColor" font-size="13">${x[i]}</text>`).join("")}</svg>`;
-  }
-}
-/* ---- 使用者自己的 Gemini 登入視窗 ---- */
-function openGeminiWindow() {
-  const width = Math.min(1120, Math.max(420, (window.screen && window.screen.availWidth || 1200) - 80));
-  const height = Math.min(860, Math.max(620, (window.screen && window.screen.availHeight || 900) - 100));
-  const left = Math.max(0, Math.round(((window.screen && window.screen.availWidth || width) - width) / 2));
-  const top = Math.max(0, Math.round(((window.screen && window.screen.availHeight || height) - height) / 2));
-  const features = `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
-  const popup = window.open("https://gemini.google.com/app", "taiexGeminiPersonalWindow", features);
-  if (popup) {
-    try { popup.focus(); } catch {}
-    const msg = $("geminiMsg");
-    if (msg) msg.textContent = "已要求瀏覽器開啟 Gemini。請在該視窗登入自己的 Google 帳號；若沒有出現視窗，請允許此網站開啟彈出式視窗。";
-  } else {
-    const msg = $("geminiMsg");
-    if (msg) msg.textContent = "瀏覽器封鎖了彈出式視窗。請允許此網站開啟彈出式視窗，再點一次。";
-  }
-}
-$("openGeminiSettings").addEventListener("click", openGeminiWindow);
-
-function openChatGPTWindow() {
-  const width = Math.min(1120, Math.max(420, (window.screen && window.screen.availWidth || 1200) - 80));
-  const height = Math.min(860, Math.max(620, (window.screen && window.screen.availHeight || 900) - 100));
-  const left = Math.max(0, Math.round(((window.screen && window.screen.availWidth || width) - width) / 2));
-  const top = Math.max(0, Math.round(((window.screen && window.screen.availHeight || height) - height) / 2));
-  const features = `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
-  const popup = window.open("https://chatgpt.com/", "taiexChatGPTPersonalWindow", features);
-  const msg = $("chatgptMsg");
-  if (popup) {
-    try { popup.focus(); } catch {}
-    if (msg) msg.textContent = "已要求瀏覽器開啟 ChatGPT。請登入自己的 OpenAI 帳號；若沒有出現視窗，請允許此網站開啟彈出式視窗。";
-  } else if (msg) {
-    msg.textContent = "瀏覽器封鎖了彈出式視窗。請允許此網站開啟彈出式視窗，再點一次。";
-  }
-}
-$("openChatGPTSettings").addEventListener("click", openChatGPTWindow);
-
-/* ---- 新聞資料：提供複製到 Gemini 或 ChatGPT ---- */
-let NEWS = null, WK = null, NEWS_RESEARCH = null, GDELT_RESEARCH = null, MEDIACLOUD_RESEARCH = null, POLICY_ARCHIVE = null, POLICY_RESEARCH = null, NEWS_ENHANCED_MODEL = null;
-function mergedNews() {
-  if (!NEWS) return null;
-  const n = JSON.parse(JSON.stringify(NEWS));
-  const ok = Object.entries(n.models || {}).filter(([, r]) => !r.error);
-  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-  n.agg = {};
-  ["next_day", "next_week"].forEach(k => {
-    const v = ok.map(([, r]) => r[k]).filter(Number.isFinite);
-    n.agg[k] = v.length ? {mean: +avg(v).toFixed(2), spread: +(Math.max(...v) - Math.min(...v)).toFixed(2), n: v.length} : {mean: 0, spread: 0, n: 0};
-  });
-  return n;
-}
-function safeNewsHref(value) {
-  try { const u = new URL(value, location.href); return (u.protocol === "https:" || u.protocol === "http:") ? u.href : ""; }
-  catch { return ""; }
-}
-function newsCard(n, key, el) {
-  if (!n) { el.innerHTML = '<p class="note">尚無新聞分析（news.json）。</p>'; return; }
-  const cards = Object.entries(n.models || {}).map(([name, r]) => r.error
-    ? `<div class="mc"><b>${esc(name)}</b><p class="note">暫無資料</p></div>`
-    : `<div class="mc"><b>${esc(name)}</b><div class="big" style="color:${tone(r[key])}">${sc(r[key])}</div><div class="note">${name === "標題規則整理" ? "規則式整理，非 AI 語意分析" : "信心 " + Math.round(r.confidence * 100) + "%"}</div><p>${esc(r.summary)}</p></div>`).join("");
-  const modelStatus = Object.entries(n.model_status || {}).map(([name, status]) => {
-    const state = status.status === "ok" ? "分析成功"
-      : status.status === "not_configured" ? "尚未設定伺服器 API 金鑰"
-      : "分析失敗：" + (status.message || "未知錯誤");
-    return `<span>${esc(name)}：${esc(state)}</span>`;
-  }).join("｜");
-  const statusNote = modelStatus ? `<p class="note">模型狀態：${modelStatus}</p>` : "";
-  const headlines = (n.headlines || []).filter(h => h.kind === "market").slice(0,12)
-    .concat((n.headlines || []).filter(h => h.kind === "analyst").slice(0,5));
-  const taiwan = (n.headlines || []).filter(h => h.kind === "taiwan").slice(0,12);
-  const policy = (n.headlines || []).filter(h => h.kind === "policy").slice(0,12);
-  const list = rows => rows.length ? '<ul>' + rows.map(h => { const href = safeNewsHref(h.link); return '<li>' + (href ? '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(h.title) + '</a>' : esc(h.title)) + '<small> · ' + esc(h.source || h.tag || "") + ' · ' + esc(h.published || "") + (h.description ? ' · ' + esc(h.description) : '') + '</small></li>'; }).join("") + '</ul>' : '<p class="note">目前沒有取得這個分類的新聞。</p>';
-  el.innerHTML = (n.demo ? '<div class="banner">以下為示範新聞資料，不是真實新聞。</div>' : "") +
-    (n.analysis_mode === "rules_only" ? '<p class="note">新聞方向僅依標題關鍵字規則整理，不使用 Gemini 等 AI API；不代表語意判讀或投資建議。</p>' : "") +
-    `<div class="mcs">${cards}</div>${statusNote}<h3>國際市場新聞與機構觀點</h3>` + list(headlines) +
-    '<h3>台灣本地新聞（中央社 RSS）</h3>' + list(taiwan) +
-    '<h3>政府政策與國際局勢（官方網站檢索）</h3>' + list(policy);
-}
-function renderSummary() {
-  const n = mergedNews();
-  $("sumline").textContent = n && n.agg.next_day.n
-    ? `新聞資料已載入（${(n.headlines || []).length} 則）`
-    : "";
-}
-function renderPolicyEvents(n) {
-  const events = (n && Array.isArray(n.policy_events) ? n.policy_events : []).slice(0, 18);
-  $("policyEventMeta").textContent = events.length
-    ? `本次整理 ${events.length} 件；累積事件紀錄 ${n.policy_event_history_count || events.length} 件。資料日期：${n.asof || "未提供"}。`
-    : "目前沒有取得政策事件。請留意來源更新狀況。";
-  $("policyEvents").innerHTML = events.length ? events.map(e => {
-    const href = safeNewsHref(e.link);
-    return `<article style="padding:10px 0;border-bottom:1px solid var(--line)">
-      <b>${esc(e.title || "（無標題）")}</b>
-      <p class="note">${esc(e.category || "一般政策")} · ${esc(e.status || "待確認政策階段")}</p>
-      <p class="note">${esc(e.source_class || "來源未分類")} · ${esc(e.source || e.tag || "來源未提供")} · ${esc(e.published || "時間未提供")}</p>
-      ${e.description ? `<p class="note">${esc(e.description)}</p>` : ""}
-      ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">查看原始來源</a>` : ""}
-    </article>`;
-  }).join("") : '<p class="note">沒有可顯示的政策事件；來源可能暫時無法連線。</p>';
-}
-function renderNewsResearch(r) {
-  const meta = $("newsResearchMeta"), box = $("newsResearchFeatures"), indicator = $("newsResearchIndicator");
-  if (!r || !r.latest || !r.latest.features) {
-    meta.textContent = "尚無新聞研究快照；待新聞來源成功更新後建立。";
-    box.textContent = "目前沒有可用資料。";
-    indicator.textContent = "尚無足夠資料建立新聞環境研究指標。";
-    return;
-  }
-  const f = r.latest.features, c = f.category_counts || {}, h = r.historical_context || {};
-  const score = Number(f.news_environment_score || 0);
-  const mood = score > 0.08 ? "標題環境偏正面" : score < -0.08 ? "標題環境偏負面" : "標題環境接近中性";
-  const historical = h.status === "available"
-    ? `<div class="mcs"><div class="mc"><b>相似環境歷史樣本</b><div class="big">${h.sample_count}</div></div><div class="mc"><b>歷史正報酬比例</b><div class="big">${h.positive_return_pct}%</div></div><div class="mc"><b>歷史負報酬比例</b><div class="big">${h.negative_return_pct}%</div></div><div class="mc"><b>平均隔日報酬</b><div class="big">${h.average_return_pct}%</div></div></div><p class="note">歷史中位數 ${h.median_return_pct}%｜10%～90% 分位數 ${h.p10_return_pct}% 至 ${h.p90_return_pct}%</p>`
-    : `<p class="note">相似環境歷史樣本：${h.sample_count || 0} 筆。至少累積 20 筆已完成隔日收盤標記的相似樣本後，才顯示歷史統計。</p>`;
-  indicator.innerHTML = `<h3>新聞環境研究指標</h3><div class="mc"><b>${mood}</b><div class="big">${score > 0 ? "+" : ""}${score.toFixed(2)}</div><p class="note">正面標題 ${f.positive_headline_count ?? 0} 則｜負面標題 ${f.negative_headline_count ?? 0} 則</p></div>${historical}<p class="note">${esc(h.note || "歷史資料不足時不顯示統計比例。")}</p>`;
-  meta.textContent = `最近交易日 ${r.latest.asof}｜快照 ${r.history_count || 0} 天｜已取得後續收盤結果 ${r.labeled_count || 0} 筆｜擷取時間 ${r.updated_at || "未提供"}`;
-  const rows = [
-    ["新聞標題數", f.headline_count ?? 0],
-    ["國際市場分類", c.market ?? 0], ["台灣新聞分類", c.taiwan ?? 0],
-    ["政策分類", c.policy ?? 0], ["機構觀點分類", c.analyst ?? 0],
-    ["有發布時間比例", (f.published_time_coverage_pct ?? 0) + "%"],
-    ["有原文連結比例", (f.original_link_coverage_pct ?? 0) + "%"]
-  ];
-  box.innerHTML = '<div class="mcs">' + rows.map(([k,v]) => `<div class="mc"><b>${esc(k)}</b><div class="big">${esc(v)}</div></div>`).join("") + '</div>';
-}
-function renderGdeltResearch(r) {
-  const meta = $("gdeltResearchMeta"), box = $("gdeltResearchIndicator");
-  if (!r || !(r.current && r.current.features) && !(r.latest && r.latest.features)) {
-    meta.textContent = r && r.current_error
-      ? "GDELT DOC 2.0 更新受限｜最近嘗試 " + (r.current_attempted_at || "—") + "｜" + r.current_error
-      : "尚未取得 GDELT 新聞資料。";
-    box.textContent = r && r.current_error
-      ? "目前沒有成功取得的 GDELT 新聞快照；系統保留既有資料，待來源恢復後再更新。"
-      : "目前沒有可用的 GDELT 新聞快照。";
-    return;
-  }
-  const active = r.current && r.current.features ? r.current : r.latest;
-  const base = r.latest || active;
-  const f = active.features, h = (active === r.current ? r.current_historical_context : r.historical_context) || {};
-  const isCurrent = active === r.current;
-  const score = Number(f.news_environment_score || 0);
-  const mood = score > 0.08 ? "標題環境偏正面" : score < -0.08 ? "標題環境偏負面" : "標題環境接近中性";
-  const historical = h.status === "available"
-    ? `<div class="mcs"><div class="mc"><b>相似歷史樣本</b><div class="big">${h.sample_count}</div></div><div class="mc"><b>歷史正報酬比例</b><div class="big">${h.positive_return_pct}%</div></div><div class="mc"><b>歷史負報酬比例</b><div class="big">${h.negative_return_pct}%</div></div><div class="mc"><b>平均隔日變化</b><div class="big">${h.average_return_pct}%</div></div></div><p class="note">中位數 ${h.median_return_pct}%｜10%～90% 分位數 ${h.p10_return_pct}% 至 ${h.p90_return_pct}%</p>`
-    : `<p class="note">相似環境已標記樣本：${h.sample_count || 0} 筆；至少 20 筆才顯示歷史描述統計。</p>`;
-  box.innerHTML = `<div class="mc"><b>${mood}</b><div class="big">${score > 0 ? "+" : ""}${score.toFixed(2)}</div><p class="note">新聞標題 ${f.headline_count || 0} 則｜正面 ${f.positive_headline_count || 0}｜負面 ${f.negative_headline_count || 0}</p></div>${historical}<p class="note">${esc(h.note || "資料不足，暫不顯示歷史統計。")}</p>`;
-  meta.textContent = `資料來源 GDELT DOC 2.0｜行情基準日 ${base.asof || "—"}｜${isCurrent ? "最新新聞環境" : "最近歷史快照"}｜新聞觀測 ${active.window_start_local || "—"} 至 ${active.window_end_local || active.captured_at || "—"}｜歷史快照 ${r.history_count || 0} 天｜已標記隔日結果 ${r.labeled_count || 0} 筆｜本次新增 ${r.fetched_this_run || 0} 天`;
-}
-function renderMediaCloudResearch(r) {
-  const meta = $("mediaCloudResearchMeta"), box = $("mediaCloudResearchIndicator"), items = $("mediaCloudResearchItems");
-  if (!r) {
-    meta.textContent = "尚未取得 Media Cloud 資料檔。";
-    box.textContent = "等待研究流程執行。";
-    items.textContent = "";
-    return;
-  }
-  if (r.status === "needs_api_key") {
-    meta.textContent = "Media Cloud 尚未啟用：需要在 GitHub Actions Secrets 設定 MEDIACLOUD_API_KEY。";
-    box.textContent = r.note || "目前未設定 API Key，因此尚未向來源擷取資料。";
-    items.textContent = "";
-    return;
-  }
-  const current = r.current;
-  if (!current || !current.features) {
-    meta.textContent = r.current_error
-      ? "Media Cloud 更新失敗｜最近嘗試 " + (r.last_attempted_at || "—") + "｜" + r.current_error
-      : "目前沒有成功的 Media Cloud 快照。";
-    box.textContent = "系統不會以空資料覆蓋先前成功快照。";
-    items.textContent = "";
-    return;
-  }
-  const f = current.features, langs = f.language_counts || {}, topics = f.topic_counts || {};
-  const languageText = Object.entries(langs).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>esc(k)+ "：" + esc(v)).join("、") || "—";
-  const topicText = Object.entries(topics).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+ "：" + esc(v)).join("、") || "—";
-  const cards = [
-    ["新聞標題筆數", f.headline_count || 0],
-    ["不同媒體來源", f.unique_source_count || 0],
-    ["原始連結覆蓋率", (f.original_link_coverage_pct ?? 0) + "%"],
-    ["歷史日快照", r.history_count || 0]
-  ];
-  box.innerHTML = '<div class="mcs">' + cards.map(([k,v]) => '<div class="mc"><b>'+esc(k)+'</b><div class="big">'+esc(v)+'</div></div>').join("") + '</div>' +
-    '<p class="note">語言分布：'+languageText+'</p><p class="note">標題主題計數：'+topicText+'</p>';
-  const rows = (current.stories || []).slice(0,10);
-  items.innerHTML = rows.map(story => {
-    const href = safeNewsHref(story.url);
-    return '<article style="padding:8px 0;border-bottom:1px solid var(--line)"><b>'+esc(story.title || "（無標題）")+'</b><p class="note">'+esc(story.published_date || "日期未提供")+' · '+esc(story.source || "來源未提供")+' · '+esc(story.language || "語言未標示")+'</p>'+(href ? '<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">查看原始報導</a>' : '')+'</article>';
-  }).join("") || '<p class="note">目前查詢期間沒有回傳標題。</p>';
-  meta.textContent = '來源：Media Cloud Online News Archive｜觀測期間 '+(current.window_start || "—")+' 至 '+(current.window_end || "—")+'｜最後更新 '+(r.last_successful_at || r.updated_at || "—")+'｜'+(r.current_error ? "上次更新有錯誤，顯示保留資料：" + r.current_error : "資料更新成功")+(r.has_more_results ? "｜尚有下一頁，本次只讀取第一頁" : "");
-}
-function renderPolicyResearch(r) {
-  const meta = $("policyResearchMeta"), box = $("policyResearchStats"), note = $("policyResearchNote");
-  if (!r || !r.all_matched) {
-    meta.textContent = "尚無可用的官方政策新聞歷史對照資料。";
-    box.textContent = "等待研究流程執行。";
-    return;
-  }
-  const all = r.all_matched, early = r.chronological_split?.historical_period || {}, later = r.chronological_split?.later_period || {};
-  const pct = v => Number.isFinite(v) ? `${v.toFixed(2)}%` : "—";
-  const cards = [
-    ["官方索引標題", (r.archive_record_count || 0).toLocaleString("zh-TW") + " 則"],
-    ["可配對發布日期", (r.matched_date_count || 0).toLocaleString("zh-TW") + " 天"],
-    ["配對標題數", (r.matched_headline_count || 0).toLocaleString("zh-TW") + " 則"],
-    ["日期配對後隔日平均變化", pct(all.mean_return_pct)],
-    ["歷史正報酬日占比", Number.isFinite(all.positive_days_pct) ? all.positive_days_pct + "%" : "—"],
-    ["不重複交易日樣本", (r.matched_session_count || all.sample_count || 0).toLocaleString("zh-TW") + " 天"],
-    ["後段觀察期樣本", (later.sample_count || 0).toLocaleString("zh-TW") + " 天"]
-  ];
-  box.innerHTML = '<div class="usgrid">' + cards.map(([label, value]) => `<div class="mc"><b>${esc(label)}</b><div class="big">${esc(value)}</div></div>`).join("") + '</div>' +
-    `<p class="note">較早 70% 日期：${early.date_start || "—"} 至 ${early.date_end || "—"}，${early.sample_count || 0} 天，平均 ${pct(early.mean_return_pct)}；較後 30% 日期：${later.date_start || "—"} 至 ${later.date_end || "—"}，${later.sample_count || 0} 天，平均 ${pct(later.mean_return_pct)}。</p>` +
-    `<p class="note">市場資料：${esc(r.market_date_start || "—")} 至 ${esc(r.market_date_end || "—")}。最近配對日期：${(r.latest_matches || []).map(x => esc(x.date) + "（" + x.headline_count + " 則）").join("、") || "—"}</p>`;
-  meta.textContent = `更新時間 ${r.updated_at || "—"}｜官方索引 ${r.archive_date_start || "—"} 至 ${r.archive_date_end || "—"}｜未配對新聞日期 ${r.unmatched_news_date_count || 0} 天｜狀態：歷史描述對照完成，非模型訓練`;
-  note.textContent = r.method_note || "日期層級描述性對照；不代表因果關係、預測能力或未來機率。";
-}
-function renderPolicyArchive(a) {
-  const meta = $("policyArchiveMeta"), box = $("policyArchiveItems");
-  if (!a || !Array.isArray(a.items) || !a.items.length) {
-    meta.textContent = "尚未匯入可用的官方歷史新聞資料。";
-    box.textContent = "等待歷史資料回補。";
-    return;
-  }
-  meta.textContent = `資料來源：${a.dataset || "官方新聞"}｜${a.date_start} 至 ${a.date_end}｜${a.record_count || a.items.length} 則標題｜涵蓋 ${a.date_count || 0} 個發布日期｜${a.sampling || "抽樣範圍未提供"}｜匯入時間 ${a.imported_at || "未提供"}`;
-  const rows = a.items.slice(-12).reverse();
-  box.innerHTML = rows.map(item => {
-    const href = safeNewsHref(item.url);
-    return `<article style="padding:9px 0;border-bottom:1px solid var(--line)">
-      <b>${esc(item.title || "（無標題）")}</b>
-      <p class="note">${esc(item.date || "日期未提供")} · ${esc(item.source || "行政院")}</p>
-      ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">查看官方原文</a>` : ""}
-    </article>`;
-  }).join("");
-}
-function renderNewsEnhancedModel(m) {
-  const meta = $("newsEnhancedModelMeta");
-  const signal = $("newsEnhancedModelSignal");
-  const metrics = $("newsEnhancedModelMetrics");
-  const note = $("newsEnhancedModelNote");
-  if (!m) {
-    meta.textContent = "尚無新聞增強模型資料；等待每日研究流程建立。";
-    signal.innerHTML = '<div class="mc"><b>資料尚未建立</b><p class="note">目前不顯示參考訊號。</p></div>';
-    metrics.textContent = "";
-    return;
-  }
-  meta.textContent = `市場基準日 ${m.asof || "—"}｜可用歷史樣本 ${m.sample_count || 0}／至少 ${m.minimum_samples || 100} 筆｜模型狀態 ${m.status || "未知"}`;
-  if (m.status !== "ready") {
-    signal.innerHTML = `<div class="mc"><b>${esc(m.signal || "資料累積中")}</b><p class="note">目前尚未產生新聞增強分類。</p></div>`;
-    metrics.textContent = `歷史快照 ${m.history_count || 0} 筆。至少需要 ${m.minimum_samples || 100} 筆同時具備原始模型分數、新聞特徵與後續收盤結果的樣本。`;
-    note.textContent = m.note || "資料不足時不會產生模型訊號。";
-    return;
-  }
-  const s = m.feature_summary || {}, v = m.metrics || {};
-  signal.innerHTML = `<div class="mc"><b>新聞增強參考分類</b><div class="big">${esc(m.signal)}</div><p class="note">正向分類分數 ${Number(m.score_pct).toFixed(1)}%｜新聞標題 ${s.headline_count || 0} 則｜原始模型分數 ${s.original_model_score_pct ?? "—"}%</p></div>`;
-  const cards = [
-    ["時間外測試樣本", m.holdout_samples || 0],
-    ["時間外方向分類正確率", (v.holdout_accuracy_pct ?? "—") + (Number.isFinite(v.holdout_accuracy_pct) ? "%" : "")],
-    ["新聞增強模型 Brier", v.enhanced_brier ?? "—"],
-    ["原始模型基準 Brier", v.original_model_brier ?? "—"],
-    ["相對原始模型", v.brier_improved_vs_original ? "測試期較低" : "未見改善"]
-  ];
-  metrics.innerHTML = '<div class="mcs">' + cards.map(([k,x]) => `<div class="mc"><b>${esc(k)}</b><div class="big">${esc(x)}</div></div>`).join("") + '</div>' +
-    `<p class="note">時間外測試區間：${esc(v.holdout_start || "—")} 至 ${esc(v.holdout_end || "—")}。Brier 越低代表該測試期分數誤差越小；這不是未來績效保證。</p>`;
-  note.textContent = m.note || "僅供研究參考，不是買賣指令。";
-}
-function renderUnifiedNews() {
-  const items = [];
-  const add = (title, date, url) => {
-    title = String(title || "").trim();
-    if (!title) return;
-    items.push({title, date:String(date || ""), url:safeNewsHref(url) || ""});
-  };
-  (NEWS?.headlines || []).forEach(x => add(x.title, x.published, x.link));
-  const gd = GDELT_RESEARCH?.current?.articles || GDELT_RESEARCH?.latest?.articles || [];
-  gd.forEach(x => add(x.title, x.published || x.date || x.seendate, x.url || x.link));
-  const mc = MEDIACLOUD_RESEARCH?.current?.stories || [];
-  mc.forEach(x => add(x.title, x.published_date || x.publish_date, x.url));
-  (POLICY_ARCHIVE?.items || []).forEach(x => add(x.title, x.date, x.url));
-  const norm = s => s.toLocaleLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
-  const unique = new Map();
-  for (const item of items) {
-    const key = norm(item.title);
-    if (key && !unique.has(key)) unique.set(key, item);
-  }
-  const rows = [...unique.values()].sort((a,b) => {
-    const da = Date.parse(a.date) || 0, db = Date.parse(b.date) || 0;
-    return db - da;
-  });
-  $("newsUnifiedMeta").textContent = `合併後共 ${rows.length.toLocaleString("zh-TW")} 則不重複標題｜已合併最新新聞、歷史索引與政策新聞｜標題重複已去除`;
-  $("mediaCloudResearchItems").innerHTML = rows.slice(0,30).map(x => {
-    const href = x.url;
-    return `<article style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(x.title)}</b><p class="note">${esc(x.date || "日期未提供")}</p>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">查看原文</a>` : ""}</article>`;
-  }).join("") || '<p class="note">目前沒有可合併的新聞標題。</p>';
-}
-function renderNews() {
-  const n = mergedNews();
-  newsCard(n, "next_day", $("newsD"));
-  renderSummary();
-  renderNewsResearch(NEWS_RESEARCH);
-  renderUnifiedNews();
-  renderPolicyResearch(POLICY_RESEARCH);
-  renderNewsEnhancedModel(NEWS_ENHANCED_MODEL);
-}
-
-/* ---- 載入（可重複執行）與自動更新 ---- */
-let dailyLoadFailed = false, retryTimer = null;
-let taiexRealtimeTimer = null;
-let taiexRealtimeLoading = false;
-async function loadTaiexRealtime() {
-  const label = $("taiexRealtimeLabel"), value = $("taiexRealtimeValue");
-  const change = $("taiexRealtimeChange"), meta = $("taiexRealtimeMeta");
-  if (!label || !value || !change || !meta || taiexRealtimeLoading) return;
-  taiexRealtimeLoading = true;
-  try {
-    // Reuse the server's session-aware quote router:
-    // spot session -> TAIEX; futures night session -> front-month TAIEX futures;
-    // otherwise -> explicitly labelled latest completed TAIEX close.
-    const r = await fetch("/api/quote", {cache:"no-store", headers:{"Accept":"application/json"}});
-    const q = await r.json();
-    if (!r.ok || !q || !Number.isFinite(Number(q.last))) {
-      label.textContent = "行情暫不可用";
-      value.textContent = "—";
-      change.textContent = "目前沒有可驗證的市場報價";
-      meta.textContent = (q && q.error) || "行情服務暫時無法取得資料，請稍後重試。";
-      return;
-    }
-    label.textContent = q.market === "futures" ? "臺指期近月（夜盤）"
-      : q.market === "spot" ? "發行量加權股價指數（日盤）"
-      : "加權指數最近收盤（非即時）";
-    value.textContent = Number(q.last).toLocaleString("zh-TW", {minimumFractionDigits:2, maximumFractionDigits:2});
-    if (Number.isFinite(Number(q.change)) && Number.isFinite(Number(q.pct))) {
-      const changeNum = Number(q.change), pctNum = Number(q.pct);
-      const arrow = changeNum > 0 ? "▲ " : changeNum < 0 ? "▼ " : "";
-      change.textContent = arrow + Math.abs(changeNum).toFixed(2) +
-        " 點（" + Math.abs(pctNum).toFixed(2) + "%）";
-    } else {
-      change.textContent = "漲跌資料不足";
-    }
-    const mode = q.market === "futures" ? "期貨夜盤報價"
-      : q.market === "spot" ? "加權指數日盤報價"
-      : "休市／無盤中報價；以下為最近一次加權指數收盤";
-    meta.textContent = mode + "｜" + (q.time || "時間未知") + " 更新｜" +
-      (q.source || "來源未提供") + (q.delay_note ? "｜" + q.delay_note : "");
-  } catch (_) {
-    label.textContent = "行情連線暫時失敗";
-    value.textContent = "—";
-    change.textContent = "目前沒有可驗證的即時數據";
-    meta.textContent = "無法連接行情服務；請稍後重試。";
-  } finally {
-    taiexRealtimeLoading = false;
-  }
-}
-const loadDaily = () => getJSON("signals.json").then(d => {
-  dailyLoadFailed = false;
-  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-  $("err").hidden = true;
-  renderDaily(d);
-  ["hero"].forEach(i => $(i).hidden = false);
-}).catch(e => {
-  dailyLoadFailed = true;
-  $("err").hidden = false;
-  const reason = e && e.name === "AbortError" ? "連線逾時" : (e && e.message ? e.message : "資料格式或連線異常");
-  $("err").textContent = "主要市場資料暫時無法載入（" + reason + "）。其他分頁仍可使用；系統會自動重試，也可以按上方「更新」。";
-  $("meta").textContent = "等待重新連線；不會以示範資料代替正式資料。";
-  $("hero").hidden = false;
-  $("threeDayMeta").textContent = "資料暫時無法載入；連線恢復後會自動重新載入。";
-  $("threeDayForecast").textContent = "目前無法取得三日點位預測。";
-});
-const loadWeekly = () => getJSON("weekly.json").then(w => { WK = w; renderWeekly(w); }).catch(() => { $("horizonNote").textContent = "目前無法載入長線歷史統計。"; $("horizonRows").innerHTML = "<tr><td colspan=\"7\">資料暫時無法取得</td></tr>"; $("longChart").textContent = "資料暫時無法取得。"; });
-const loadMultiMarketResearch = () => getJSON("multi_market_research.json").then(r => {
-  const names = {SP500:"美國 S&P 500",NASDAQ:"美國 Nasdaq Composite",NIKKEI225:"日本 Nikkei 225",KOSPI:"韓國 KOSPI"};
-  const rows = Object.entries(r.markets || {}).map(([key,v]) => `<div class="mc"><b>${names[key] || key}</b><div class="big">${v.status === "available" ? v.direction_accuracy_pct + "%" : v.status === "insufficient" ? "資料累積中" : "暫不可用"}</div><p class="note">樣本外 ${v.sample_count || 0} 筆｜基準 ${v.baseline_direction_accuracy_pct ?? "—"}%｜Brier ${v.brier ?? "—"}（基準 ${v.baseline_brier ?? "—"}）｜Log loss ${v.log_loss ?? "—"}</p><p class="note">${v.sample_start || "—"}～${v.sample_end || "—"}｜覆蓋率 ${v.signal_coverage_pct ?? "—"}%</p></div>`).join("");
-  $("multiMarketRows").textContent = "";
-  if (rows) $("multiMarketRows").innerHTML = rows;
-  else $("multiMarketRows").textContent = "尚無研究結果。";
-  $("multiMarketMeta").textContent = `更新時間 ${r.computed_at || "—"}｜資料來源 ${r.data_source || "—"}`;
-}).catch(() => { $("multiMarketMeta").textContent = "目前尚無其他市場研究結果，或資料來源暫時不可用。"; });
-function renderMultiHorizonResearch(r) {
-  const labels = { "1m": "1 個月", "3m": "3 個月", "6m": "6 個月" };
-  $("multiHorizonMeta").textContent = `研究更新：${(r.computed_at || "").slice(0, 10) || "—"}｜中長期模型持續進行樣本外驗證`;
-  const latest = r.latest_estimates || {};
-  const experiments = r.experiments || {};
-  $("multiHorizonLatest").innerHTML = Object.entries(labels).map(([h, label]) => {
-    const v = latest[h] || {};
-    const exp = experiments[h] || {};
-    const gate = exp.promotion_gate?.current_candidate_gate || {};
-    const calibrated = v.status === "available" && v.calibration_status === "past_oos_calibrated";
-    const category = gate.eligible === true && calibrated
-      ? (v.research_category || "研究中")
-      : (v.status === "insufficient" ? "資料累積中" : "驗證中");
-    return `<div class="mc"><b>${label}</b><p class="note">中長期研究模型</p><div class="big">${category}</div></div>`;
-  }).join("");
-  const longTermRows = $("longTermForecastRows");
-   if (longTermRows) {
-     longTermRows.innerHTML = Object.entries(labels).map(([h, label]) => {
-       const v = latest[h] || {};
-       const exp = experiments[h] || {};
-       const gate = exp.promotion_gate?.current_candidate_gate || {};
-       const calibrated = v.status === "available"
-         && v.calibration_status === "past_oos_calibrated"
-         && v.estimated_positive_return_probability_pct != null
-         && Number.isFinite(Number(v.estimated_positive_return_probability_pct));
-       const estimate = calibrated
-         ? Number(v.estimated_positive_return_probability_pct).toFixed(1) + "%"
-         : (v.status === "insufficient" ? "資料累積中" : "尚未完成校準");
-       const state = calibrated
-         ? (gate.eligible === true ? "研究驗證中" : "尚未達正式採用門檻")
-         : "暫不顯示未校準分數";
-       return `<div class="mc"><b>${label}</b><div class="big">${estimate}</div><p class="note">${state}｜資料日期 ${esc(v.asof || "—")}</p></div>`;
-     }).join("");
-   }
-   const longTermNote = $("longTermForecastNote");
-   if (longTermNote) longTermNote.textContent =
-     "以上是歷史樣本外資料校準的研究估計，不是保證或交易指示。即使通過內部研究門檻，仍須完成同期間基準比較、後續保留期驗證及正式審查，才可考慮納入正式模型。";
-   const note = $("multiHorizonModelNote");
-  if (note) note.textContent = "候選模型必須先通過樣本外基準、跨年度穩定度及非重疊有效樣本門檻，才會顯示研究分類；目前未有候選模型通過完整正式更換條件，因此正式模型不變。此處內容僅供一般市場研究，不代表未來報酬保證或持有／賣出指示。";
-}
-const loadMultiHorizonResearch = () => getJSON("multi_horizon_model_research.json")
-  .then(renderMultiHorizonResearch)
-  .catch(() => {
-    const message = "多期間研究報告尚未產生或暫時無法載入。";
-    $("multiHorizonMeta").textContent = message;
-    const rows = $("longTermForecastRows");
-    if (rows) rows.textContent = message;
-  });
-function renderBestTestModel(r) {
-  const paired = r.same_calendar_comparison || {};
-  const models = paired.experiments || {};
-  const labels = {
-    market_only_logistic: "市場特徵 Logistic",
-    market_only_random_forest: "市場特徵 Random Forest",
-    market_only_hist_gradient_boosting: "市場特徵 Gradient Boosting",
-    market_plus_chips_logistic: "市場＋籌碼 Logistic",
-    market_plus_margin_logistic: "市場＋融資融券 Logistic",
-    market_plus_futures_logistic: "市場＋期貨 Logistic",
-    market_only_rolling_252: "市場特徵 Logistic（252 日滾動）",
-    market_only_rolling_504: "市場特徵 Logistic（504 日滾動）",
-    all_features_rolling_252: "全特徵 Logistic（252 日滾動）",
-    all_features_rolling_504: "全特徵 Logistic（504 日滾動）"
-  };
-  const candidates = Object.entries(models)
-    .filter(([key, v]) => key !== "incumbent_all_features_logistic"
-      && v.status === "available" && Number.isFinite(Number(v.brier)))
-    .sort((a, b) => Number(a[1].brier) - Number(b[1].brier));
-  const meta = $("bestTestModelMeta");
-  const card = $("bestTestModelCard");
-  if (!candidates.length) {
-    meta.textContent = "尚無可比較的同日期樣本外模型。";
-    card.innerHTML = '<p class="note">資料不足，暫無最佳候選判別。</p>';
-    return;
-  }
-  const [key, v] = candidates[0];
-  const j = v.current_judgment || {};
-  const category = j.status !== "available" ? "觀察"
-    : j.category === "偏正向研究分類" ? "看漲"
-    : j.category === "偏負向研究分類" ? "看空" : "觀察";
-  const date = j.asof || "無可用完整資料日";
-  meta.textContent = `最佳候選：${labels[key] || key}`;
-  card.innerHTML = `<div class="mc"><div class="big">${category}</div><p class="note">資料日期：${date}</p></div>`;
-}
-function renderModelImprovementResearch(r) {
-  const experiments = r.experiments || {};
-  const entries = Object.entries(experiments);
-  const available = entries.filter(([, v]) => v.status === "available");
-  const statusText = v => v.status === "available" ? "已完成樣本外評估" : v.status === "insufficient" ? "資料不足" : "尚未執行";
-  const labels = {
-    logistic_current_step5: "正式模型基準（每 5 日更新）",
-    production_cadence_step20: "正式更新頻率對照",
-    logistic_market_features_only: "市場特徵 Logistic",
-    logistic_market_plus_chips: "市場＋籌碼 Logistic",
-    logistic_market_plus_margin: "市場＋融資融券 Logistic",
-    logistic_market_plus_futures: "市場＋期貨 Logistic",
-    random_forest_conservative: "全特徵 Random Forest",
-    hist_gradient_boosting_conservative: "全特徵 Gradient Boosting",
-    logistic_weaker_regularization: "較弱正則化 Logistic",
-    logistic_stronger_regularization: "較強正則化 Logistic"
-  };
-  const labelOf = name => labels[name] || name;
-  $("modelImprovementMeta").textContent = `報告時間 ${r.computed_at || "—"}｜全部特徵完整樣本 ${r.available_complete_samples ?? "—"} 筆｜市場特徵完整樣本 ${r.market_only_complete_samples ?? "—"} 筆`;
-  $("modelImprovementSummary").innerHTML = available.map(([name, v]) => {
-    const label = labelOf(name);
-    return `<div class="mc"><b>${label}</b><div class="big">${Number.isFinite(Number(v.direction_accuracy_pct)) ? Number(v.direction_accuracy_pct).toFixed(2) + "%" : "—"}</div><p class="note">樣本外 ${v.sample_count ?? 0} 筆｜基準 ${v.baseline_direction_accuracy_pct ?? "—"}%｜Brier ${v.brier ?? "—"}（基準 ${v.baseline_brier ?? "—"}）｜Log loss ${v.log_loss ?? "—"}</p><p class="note">${v.sample_start || "—"}～${v.sample_end || "—"}｜特徵數 ${v.feature_count ?? "—"}｜每 ${v.refit_every_sessions ?? "—"} 個交易日重新訓練</p></div>`;
-  }).join("") || '<p class="note">目前尚無足夠樣本可進行樣本外比較。</p>';
-  const paired = r.same_calendar_comparison || {};
-  const pairedModels = paired.experiments || {};
-  const pairedLabels = {
-    incumbent_all_features_logistic: "正式模型（全特徵）",
-    market_only_logistic: "市場特徵 Logistic",
-    market_only_random_forest: "市場特徵 Random Forest",
-    market_only_hist_gradient_boosting: "市場特徵 Gradient Boosting",
-    market_plus_chips_logistic: "市場＋籌碼 Logistic",
-    market_plus_margin_logistic: "市場＋融資融券 Logistic",
-    market_plus_futures_logistic: "市場＋期貨 Logistic"
-  };
-  const pairedRows = Object.entries(pairedModels).map(([key, v]) => {
-    const u = v.paired_uncertainty_vs_incumbent || {};
-    const ci = u.brier_delta_95pct_ci || [];
-    const acc = u.accuracy_delta_95pct_ci || [];
-    const ciText = ci.length === 2 ? `${ci[0]} 至 ${ci[1]}` : "尚無";
-    const accText = acc.length === 2 ? `${acc[0]} 至 ${acc[1]}` : "尚無";
-    return `<div class="mc"><b>${pairedLabels[key] || key}</b><p class="note">樣本外 ${v.sample_count ?? "—"} 筆｜方向分類正確率 ${v.direction_accuracy_pct ?? "—"}%｜Brier ${v.brier ?? "—"}</p><p class="note">相較正式模型的 Brier 差異：${u.brier_delta_candidate_minus_incumbent ?? "—"}；95% 區間：${ciText}</p><p class="note">方向分類正確率差異：${u.accuracy_delta_percentage_points ?? "—"} 個百分點；95% 區間：${accText}</p></div>`;
-  }).join("");
-  $("modelImprovementPaired").innerHTML = pairedRows
-    ? `<p class="note">共同日期區間 ${paired.comparison_start || "—"} 至 ${paired.comparison_end || "—"}。配對區塊 Bootstrap：${pairedModels.market_only_logistic?.paired_uncertainty_vs_incumbent?.bootstrap_repeats || 1000} 次、每區塊 20 個交易日。區間若包含 0，代表目前不能排除差異來自抽樣波動。</p>${pairedRows}`
-    : '<p class="note">目前尚無同日期配對比較結果。</p>';
-  $("modelImprovementLive").innerHTML = entries.map(([name, v]) => {
-    const j = v.current_judgment || {};
-    const label = labelOf(name);
-    const state = j.status === "available" ? "資料完整，可供研究檢視" : "資料不足";
-    return `<div class="mc"><b>${label}</b><div class="big">${state}</div><p class="note">資料日 ${j.asof || "—"}｜訓練樣本 ${j.training_samples ?? 0} 筆</p><p class="note">此為歷史資料完整性檢查，不是未來市場方向或買賣訊號。</p></div>`;
-  }).join("") || '<p class="note">尚無測試模型判讀資料。</p>';
-  $("modelImprovementRows").innerHTML = entries.map(([name, v]) =>
-    `<tr><td>${labelOf(name)}</td><td>${statusText(v)}</td><td>${v.sample_count ?? v.available_samples ?? 0}</td></tr>`
-  ).join("") || '<tr><td colspan="3">尚無實驗紀錄</td></tr>';
-  const market = experiments.logistic_market_features_only;
-  const years = market && market.yearly ? Object.entries(market.yearly) : [];
-  $("modelImprovementYearly").textContent = years.length
-    ? "市場特徵模型年度分段： " + years.map(([year, v]) => `${year}：${v.direction_accuracy_pct}%（${v.sample_count} 筆，Brier skill ${v.brier_skill}）`).join("；")
-    : "目前沒有足夠的年度分段樣本。";
-}
-function renderStrategyResearch(r) {
-  $("strategyResearchMeta").textContent = `報告時間 ${r.computed_at || "—"}｜成本：每次進出場 ${r.transaction_cost_per_side_pct ?? "—"}%｜最長持有 ${r.max_holding_sessions ?? "—"} 個交易日｜樣本外進場分類門檻已固定`;
-  const rows = [];
-  for (const [name, item] of Object.entries(r.experiments || {})) {
-    for (const v of item.variants || []) {
-      if (v.status !== "available") continue;
-      rows.push(`<tr><td>${name}</td><td>${v.profit_target_pct}%</td><td>${v.strategy?.total_return_pct ?? "—"}%</td><td>${v.buy_and_hold?.total_return_pct ?? "—"}%</td><td>${v.strategy?.max_drawdown_pct ?? "—"}%</td><td>${v.trade_count ?? 0}</td></tr>`);
-    }
-  }
-  $("strategyResearchRows").innerHTML = rows.join("") || '<tr><td colspan="6">目前樣本不足，尚無可呈現的策略比較。</td></tr>';
-}
-const loadStrategyResearch = () => getJSON("strategy_research.json").then(renderStrategyResearch).catch(() => { $("strategyResearchMeta").textContent = "策略研究報告尚未產生或暫時無法載入。"; });
-const loadModelImprovementResearch = () => getJSON("model_improvement_research.json")
-  .then(r => { renderModelImprovementResearch(r); renderBestTestModel(r); })
-  .catch(() => { $("modelImprovementMeta").textContent = "目前尚無模型改良實驗報告，或資料來源暫時不可用。"; });
-const loadNews = () => Promise.all([
-  getJSON("news.json").then(n => { NEWS = n; }).catch(() => { NEWS = null; }),
-  getJSON("news_research.json").then(r => { NEWS_RESEARCH = r; }).catch(() => { NEWS_RESEARCH = null; }),
-  getJSON("news_gdelt_research.json").then(r => { GDELT_RESEARCH = r; }).catch(() => { GDELT_RESEARCH = null; }),
-  getJSON("news_mediacloud_research.json").then(r => { MEDIACLOUD_RESEARCH = r; }).catch(() => { MEDIACLOUD_RESEARCH = null; }),
-  getJSON("news_policy_archive.json").then(r => { POLICY_ARCHIVE = r; }).catch(() => { POLICY_ARCHIVE = null; }),
-  getJSON("news_policy_research.json").then(r => { POLICY_RESEARCH = r; }).catch(() => { POLICY_RESEARCH = null; }),
-  getJSON("news_enhanced_model.json").then(r => { NEWS_ENHANCED_MODEL = r; }).catch(() => { NEWS_ENHANCED_MODEL = null; })
-]).then(renderNews);
-let lastSig = null, busy = false;
-function loadAll() {
-  loadTaiexRealtime();
-  if (busy) return Promise.resolve();
-  busy = true;
-  return Promise.all([loadDaily(), loadWeekly(), loadMultiMarketResearch(), loadMultiHorizonResearch(), loadModelImprovementResearch(), loadStrategyResearch(), loadNews()]).then(() => {
-    const sig = JSON.stringify(seen), isNew = lastSig !== null && sig !== lastSig; lastSig = sig;
-    $("freshTxt").textContent = SNAP ? "靜態快照（不會自動更新）" : `${isNew ? "已載入新資料，" : ""}最後檢查 ${new Date().toLocaleTimeString("zh-TW", {hour12: false})}`;
-    if (dailyLoadFailed && !SNAP && !retryTimer) retryTimer = setTimeout(() => { retryTimer = null; loadAll(); }, 15000);
-  }).catch(e => {
-    $("freshTxt").textContent = "部分頁面載入失敗；系統會繼續重試。";
-  }).finally(() => { busy = false; });
-}
-$("reload").onclick = loadAll;
-if (SNAP) $("reload").hidden = true;
-else {
-  setInterval(() => { if (!document.hidden) loadAll(); }, 60000);
-  taiexRealtimeTimer = setInterval(() => { if (!document.hidden) loadTaiexRealtime(); }, 30000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAll(); });
-}
-
-
-async function copyNewsToAI(target) {
-  const msg = $(target === "ChatGPT" ? "chatgptMsg" : "geminiMsg");
-  if (!NEWS || !Array.isArray(NEWS.headlines) || !NEWS.headlines.length) {
-    msg.textContent = "目前沒有新聞資料，請先更新新聞後再試。"; return;
-  }
-  if (NEWS.demo) {
-    msg.textContent = "目前是示範新聞，請先更新成真實新聞資料。"; return;
-  }
-  const selected = [
-    ...NEWS.headlines.filter(h => h.kind === "market").slice(0, 10),
-    ...NEWS.headlines.filter(h => h.kind === "taiwan").slice(0, 12),
-    ...NEWS.headlines.filter(h => h.kind === "policy").slice(0, 14),
-    ...NEWS.headlines.filter(h => h.kind === "analyst").slice(0, 4)
-  ].slice(0, 40);
-  const items = selected.map((h, i) =>
-    `${i + 1}. [${h.tag || h.kind || "新聞"}] ${h.title || "（無標題）"}
-摘要：${h.description || "未提供"}
-來源：${h.source || h.tag || "未提供"}
-時間：${h.published || "未提供"}
-連結：${safeNewsHref(h.link) || "未提供"}`
-  ).join("\n\n");
-  const events = (NEWS.policy_events || []).slice(0, 18).map((e, i) =>
-    `政策事件 ${i + 1}. ${e.title || "（無標題）"}
-類別：${e.category || "一般政策"}
-階段：${e.status || "待確認"}
-來源類型：${e.source_class || "未分類"}
-來源：${e.source || "未提供"}
-發布時間：${e.published || "未提供"}
-摘要：${e.description || "未提供"}
-原文：${safeNewsHref(e.link) || "未提供"}`
-  ).join("\n\n");
-  const payload = "請用繁體中文整理以下資料，分成台灣新聞、政府政策、國際局勢與市場新聞。每則請區分已確認事實、尚待確認資訊及分析推論；說明政策可能經由關稅、出口、供應鏈、能源、匯率或利率傳導的管道。政策階段是依標題與摘要的初步字詞分類，請核對原始公告，不要自行判定法律效力。不要提供股票買賣建議、價格預測或投資策略。\n\n【新聞】\n" + items + "\n\n【政策事件資料庫】\n" + events;
-  try {
-    await navigator.clipboard.writeText(payload);
-    msg.textContent = "已複製 " + selected.length + " 則新聞資料（含台灣新聞與政策來源）。請開啟 " + target + " 聊天室並貼上。";
-  } catch {
-    msg.textContent = "瀏覽器未允許存取剪貼簿，請確認網站使用 HTTPS，或重新點擊複製。";
-  }
-}
-$("copyNews").onclick = () => copyNewsToAI("Gemini");
-$("copyNewsChatGPT").onclick = () => copyNewsToAI("ChatGPT");
-/* ---- 伺服器功能（用 python app.py 啟動時才有）：報價、個股、手動更新、匯出 ---- */
-function renderUSMarket(data) {
-  $("usMarketMeta").textContent = `${data.stale ? "⚠ 最後成功快取（非最新） · " : ""}來源：${data.source} · ${data.interval} 區間 · 更新時間 ${new Date(data.updated_at).toLocaleString("zh-TW")}`;
-  const valid = (data.items || []).filter(x => x.pct != null);
-  const up = valid.filter(x => x.pct > 0).length, down = valid.filter(x => x.pct < 0).length;
-  const flat = valid.length - up - down;
-  $("usMarketSummary").textContent = data.note || (valid.length
-    ? `盤中概況：${up} 個指數／標的上漲、${down} 個下跌、${flat} 個持平；此為行情摘要，不是台股方向預測。`
-    : "目前缺少足夠的漲跌資料。");
-  $("usMarketCards").innerHTML = (data.items || []).map(x => {
-    const good = x.pct == null ? "" : x.pct >= 0;
-    const color = x.pct == null ? "var(--mute)" : good ? "var(--up)" : "var(--down)";
-    const change = x.pct == null ? "漲跌資料暫缺" : `${x.change >= 0 ? "+" : ""}${x.change}（${x.pct >= 0 ? "+" : ""}${x.pct}%）`;
-    return `<div class="usitem"><small>${esc(x.name)} · ${esc(x.symbol)}</small><b>${Number(x.last).toLocaleString("en-US",{maximumFractionDigits:2})}</b><span style="color:${color}">${esc(change)}</span><br><small>${esc(new Date(x.time).toLocaleTimeString("zh-TW"))}</small></div>`;
-  }).join("");
-  if (data.chart && data.chart.points && data.chart.points.length && window.Plotly) {
-    Plotly.react("usMarketChart", [{
-      x:data.chart.points.map(p=>p.time), y:data.chart.points.map(p=>p.value),
-      type:"scatter",mode:"lines",name:"S&P 500",line:{color:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),width:3},
-      hovertemplate:'%{x|%H:%M}<br>S&P 500：%{y:,.2f}<extra></extra>'
-    }], {
-      title:{text:"S&P 500｜最近可取得的盤中走勢",font:{size:14},x:0.03,xanchor:'left'},
-      margin:{l:62,r:18,t:48,b:62},autosize:true,hovermode:"x unified",
-      paper_bgcolor:"transparent",plot_bgcolor:"transparent",
-      font:{color:getComputedStyle(document.body).color,size:12},
-      hoverlabel:{bgcolor:getComputedStyle(document.documentElement).getPropertyValue('--panel').trim(),font:{color:getComputedStyle(document.body).color}},
-      xaxis:{type:"date",showgrid:false,tickfont:{size:11},rangeslider:{visible:true,thickness:0.08,bgcolor:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}},yaxis:{title:{text:"指數點位",font:{size:11}},gridcolor:getComputedStyle(document.documentElement).getPropertyValue('--line').trim(),tickformat:',.0f'}
-    },{responsive:true,scrollZoom:true,displayModeBar:false,displaylogo:false,modeBarButtonsToRemove:["lasso2d","select2d","hoverCompareCartesian","hoverClosestCartesian"]});
-    bindChartControls("usMarketChart","us",data.chart.points.map(p=>p.time),"hours");
-  } else if (!window.Plotly) {
-    $("usMarketChart").textContent = "互動圖表載入失敗；上方仍顯示最新可取得的行情數值。";
-  }
-}
-function startUSMarket() {
-  const tick = () => api("/api/us-market").then(d => {
-    if (d.error) throw new Error(d.error);
-    renderUSMarket(d);
-  }).catch(e => {
-    $("usMarketMeta").textContent = "美股資料暫時無法取得：" + String(e.message || e);
-  });
-  tick();
-  setInterval(() => { if (!document.hidden) tick(); }, 60000);
-}
-
-function startQuote() {
-  const tick = () => api("/api/quote").then(q => {
-    if (q.error) throw new Error(q.error);
-    const c = q.change >= 0 ? "var(--up)" : "var(--down)";
-    const label = q.label || (q.market === "futures" ? "台指期近月" : "加權指數現貨");
-    const note = q.market === "futures"
-      ? `${esc(q.time)} 更新｜${esc(q.source || "資料可能延遲")}｜${esc(q.delay_note || "")}`
-      : `${esc(q.time)} 更新｜${esc(q.source || "資料可能延遲")}`;
-    $("live").hidden = false;
-    $("live").innerHTML = `${esc(label)} <b>${q.last.toLocaleString()}</b> <span style="color:${c}">${q.change >= 0 ? "▲" : "▼"} ${Math.abs(q.change).toFixed(2)}（${q.pct.toFixed(2)}%）</span> <span class="note">${note}</span>`;
-  }).catch(e => {
-    $("live").hidden = false;
-    $("live").textContent = e.message || "目前沒有可用的即時行情";
-  });
-  tick(); setInterval(() => { if (!document.hidden) tick(); }, 30000);
-}
-function loadTaiwanQuality() {
-  const labels = {TAIEX:"加權指數",institutional:"三大法人",margin:"融資融券",futures:"期貨"};
-  api("/api/taiwan-data-status").then(s => {
-    if (s.error) {
-      $("taiwanQualityMeta").textContent = s.error;
-      $("taiwanQualityRows").innerHTML = '<tr><td colspan="5">尚無可驗證的完整資料品質紀錄</td></tr>';
-      return;
-    }
-    $("taiwanQualityMeta").textContent = "檢查時間：" + (s.updated_at ? new Date(s.updated_at).toLocaleString("zh-TW", {hour12:false}) : "未提供");
-    $("taiwanQualityRows").innerHTML = Object.entries(labels).map(([key,label]) => {
-      const v = (s.layers || {})[key] || {};
-      const valid = Number(v.valid_rows || 0);
-      const expected = Number(v.expected_rows || 0);
-      const fullCoverage = v.full_history_coverage_pct ?? v.coverage_pct;
-      const coverage = fullCoverage == null ? "未計算" : (fullCoverage + "%");
-      const recentCoverage = v.recent_1y_coverage_pct == null ? "未計算" : (v.recent_1y_coverage_pct + "%");
-      const sourceCoverage = v.source_window_coverage_pct == null ? "" :
-        '｜來源近' + Number(v.source_window_years) + '年 ' + v.source_window_coverage_pct + '%';
-      const missing = Number(v.missing_rows || 0);
-      const date = v.latest_date || "無資料";
-      const source = v.source || "來源未確認";
-      const age = v.age_calendar_days;
-      const status = !valid ? "無有效資料" : age == null ? "日期未確認" : age > 7 ? "資料可能過期" : "有可用資料";
-      return '<tr><td>' + label + '</td><td>' + esc(source) + '</td><td>' + esc(date) +
-        '</td><td>' + valid.toLocaleString("zh-TW") + ' / ' + expected.toLocaleString("zh-TW") +
-        '（全期間 ' + esc(coverage) + '；近一年 ' + esc(recentCoverage) + esc(sourceCoverage) +
-        '）</td><td>' + status + ' · 缺漏 ' + missing.toLocaleString("zh-TW") + ' 日</td></tr>';
-    }).join("");
-  }).catch(() => {
-    $("taiwanQualityMeta").textContent = "目前無法讀取台股資料品質狀態。";
-    $("taiwanQualityRows").innerHTML = '<tr><td colspan="5">資料暫時無法取得</td></tr>';
-  });
-}
-const poll = () => api("/api/status").then(s => {
-  $("job").textContent = s.running
-    ? "資料更新中…"
-    : s.exit_code == null ? "尚無更新結果。"
-    : Number(s.exit_code) === 0 ? "資料更新成功。"
-    : "資料更新未成功，請稍後重試。";
-  if (s.running) setTimeout(poll, 5000); else loadAll();
-});
-api("/api/status").then(s => {
-  $("srv").hidden = false; document.querySelector('[data-t="stock"]').hidden = false;
-  loadTaiwanQuality();
-  $("autoMsg").textContent = (s.auto ? "已啟用自動更新：台股交易日早上 8:30 自動抓資料；" : "自動更新未啟用；") + (s.running ? `目前正在執行 ${s.running}…` : "目前閒置。");
-  if (s.readonly) {
-    document.querySelectorAll("#srv button:not([data-run])").forEach(e => e.disabled = true);
-    $("job").textContent = s.cloud_run
-      ? "Cloud Run 使用獨立更新工作；可按「立即更新行情與新聞」，本機匯出已停用。"
-      : "唯讀模式：本機匯出已停用（仍可用上方「直接下載」）。";
-  }
-  if (s.running) poll();
-  else if (s.exit_code != null) $("job").textContent = Number(s.exit_code) === 0 ? "上次資料更新成功。" : "上次資料更新未成功，請稍後重試。";
-  startQuote();
-  startUSMarket();
-}).catch(() => {});
-document.querySelectorAll("[data-run]").forEach(b => b.onclick = () => api("/api/run", {what: b.dataset.run})
-  .then(r => { if (r.error) $("job").textContent = "無法啟動資料更新，請稍後重試。"; else { $("job").textContent = "資料更新已啟動…"; setTimeout(poll, 1500); } }).catch(() => { $("job").textContent = "無法啟動資料更新，請稍後重試。"; }));
-$("exp").onclick = () => api("/api/export", {}).then(r => { $("expMsg").textContent = r.path ? "已存到 " + r.path : (r.error || "失敗"); }).catch(() => {});
-
-const STOCK_CACHE_KEY = "taiex_stock_history_v1";
-function readStockHistory() {
-  try { const v = JSON.parse(localStorage.getItem(STOCK_CACHE_KEY) || "[]"); return Array.isArray(v) ? v : []; }
-  catch { return []; }
-}
-function saveStockHistory(item) {
-  try {
-    const rows = readStockHistory().filter(x => x.code !== item.code);
-    rows.unshift({...item, savedAt: new Date().toISOString()});
-    localStorage.setItem(STOCK_CACHE_KEY, JSON.stringify(rows.slice(0, 20)));
-  } catch {}
-  renderStockHistory();
-}
-function renderStockHistory() {
-  const rows = readStockHistory(), el = $("stockHistory");
-  if (!el) return;
-  el.innerHTML = rows.length
-    ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>此瀏覽器的個股查詢紀錄（最多 20 檔）</b><button class="btn sm ghost" id="clearStockHistory">清除紀錄</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
-      rows.map(x => '<button class="btn sm ghost" data-stock-code="' + esc(x.code) + '">' + esc(x.code) + ' · ' + esc(x.asof || "") + '</button>').join("") + '</div>'
-    : '<p class="note">查詢成功後，結果會保存在這個瀏覽器中。</p>';
-  el.querySelectorAll("[data-stock-code]").forEach(b => b.onclick = () => {
-    const item = rows.find(x => x.code === b.dataset.stockCode);
-    if (item) { $("code").value = item.code; renderStock(item, true); }
-  });
-  const clear = $("clearStockHistory");
-  if (clear) clear.onclick = () => {
-    try { localStorage.removeItem(STOCK_CACHE_KEY); } catch {}
-    renderStockHistory();
-  };
-}
-function renderStock(s, cached=false) {
-  const e = s.stock_expected, fl = ["偏弱", "—", "較佳"];
-  const model = s.long_term_model || {};
-  const horizons = model.horizons || {};
-  const historical = s.historical_horizons || {};
-
-  const quote = s.intraday_quote || {};
-  const quotePrice = Number.isFinite(Number(quote.price)) && quote.available
-    ? Number(quote.price).toFixed(2) : "尚無可用報價";
-  const quoteChange = quote.change_percent != null && Number.isFinite(Number(quote.change_percent))
-    ? (Number(quote.change_percent) > 0 ? "+" : "") + Number(quote.change_percent).toFixed(2) + "%"
-    : "—";
-  const quoteTimestamp = quote.updated_at || quote.trade_time;
-  const quoteTimeText = quoteTimestamp
-    ? new Date(quoteTimestamp).toLocaleString("zh-TW", {timeZone:"Asia/Taipei"})
-    : "—";
-  const quoteLabel = cached ? "瀏覽器快取（非最新行情）"
-    : quote.realtime ? "即時資料（更新時間在 5 分鐘內）"
-    : quote.available ? "報價已取得，但不是即時資料"
-    : "目前無法取得即時報價";
-  const quotePanel = `<div class="mc"><b>盤中報價</b><div class="big">${esc(quotePrice)}</div>
-    <p>${esc(quoteLabel)}</p>
-    <p class="note">漲跌幅：${esc(quoteChange)}｜來源：${esc(quote.exchange || "Fugle")}</p>
-    <p class="note">更新時間（台灣）：${esc(quoteTimeText)}${quote.is_trial ? "｜試撮資料" : ""}</p>
-    <p class="note">${esc(cached ? "此筆結果來自本機保存，不代表目前行情。" : (s.quote_status || "行情狀態未知。"))}</p></div>`;
-  const keys = [["1m","1 個月"],["3m","3 個月"],["6m","6 個月"]];
-  const rows = keys.map(([key,label]) => {
-    const item = horizons[key] || {};
-    const hold = item.untouched_holdout || {};
-    const probability = item.estimated_positive_return_probability_pct;
-    const estimate = item.status === "available" && probability != null
-      ? Number(probability).toFixed(1) + "%"
-      : "樣本不足／尚未校準";
-    const accuracy = hold.direction_accuracy_pct == null
-      ? "尚無足夠樣本" : Number(hold.direction_accuracy_pct).toFixed(1) + "%";
-    const ci = hold.accuracy_95pct_ci;
-    const interval = ci ? `（區塊自助法 95% CI：${ci.lower_95_pct}～${ci.upper_95_pct}%）` : "";
-    const period = item.holdout_start && item.holdout_end
-      ? esc(item.holdout_start) + "～" + esc(item.holdout_end) : "尚未形成";
-    return `<tr><td>${label}</td><td>${estimate}</td><td>${accuracy} ${interval}</td><td>${period}</td></tr>`;
-  }).join("");
-  const directionCards = keys.map(([key,label]) => {
-    const item = horizons[key] || {};
-    const hold = item.untouched_holdout || {};
-    const probability = item.estimated_positive_return_probability_pct;
-    const calibrated = item.status === "available" && probability != null
-      && Number.isFinite(Number(probability));
-    const category = calibrated
-      ? (item.research_category || (Number(probability) >= 60 ? "偏正向研究分類"
-        : Number(probability) <= 40 ? "偏負向研究分類" : "中性研究分類"))
-      : (item.status === "insufficient" ? "資料累積中" : "尚未完成校準");
-    const estimate = calibrated ? Number(probability).toFixed(1) + "%" : "暫不顯示機率";
-    const accuracy = hold.direction_accuracy_pct == null
-      ? "樣本不足" : "樣本外方向準確率 " + Number(hold.direction_accuracy_pct).toFixed(1) + "%";
-    const count = hold.sample_count == null ? "樣本數尚不足" : "保留測試 " + Number(hold.sample_count).toLocaleString("zh-TW") + " 筆";
-    return `<div class="mc"><b>${label}</b><p class="note">正式模型 · 樣本外研究</p><div class="big">${esc(category)}</div><p>${estimate}</p><p class="note">${accuracy}｜${count}</p></div>`;
-  }).join("");
-  const recentSignals = model.recent_signals || {};
-  const recentDirectionCards = keys.map(([key,label]) => {
-    const item = recentSignals[key] || {};
-    if (item.status !== "available" || !item.signal) {
-      return `<div class="mc"><b>${label}</b><div class="big">資料不足</div><p class="note">需要至少 ${Number(item.minimum_sessions || 0)} 個有效交易日；目前 ${Number(item.sessions_used || 0)} 日。</p></div>`;
-    }
-    const factors = (item.components || []).map(part =>
-      esc(part.name) + "：" + esc(part.direction) +
-      (part.value == null ? "" : "（" + esc(part.value) + esc(part.unit || "") + "）")
-    ).join("｜");
-    return `<div class="mc"><b>${label} · 暫行訊號</b><div class="big">${esc(item.signal)}</div><p class="note">資料日期 ${esc(item.asof || "—")} · 使用 ${Number(item.sessions_used || 0)} 個交易日</p><p class="note">${factors || "目前可用技術特徵有限"}</p></div>`;
-  }).join("");
-  const annualRows = keys.flatMap(([key,label]) => {
-    const item = horizons[key] || {};
-    return Object.entries(item.annual_holdout_metrics || {}).map(([year, metric]) =>
-      `<tr><td>${label}</td><td>${esc(year)}</td><td>${metric.sample_count}</td><td>${metric.direction_accuracy_pct}%</td><td>${metric.brier}</td><td>${metric.brier_skill == null ? "—" : metric.brier_skill}</td></tr>`
-    );
-  }).join("");
-  const historicalRows = keys.map(([key,label]) => {
-    const item = historical[key];
-    return item
-      ? `<tr><td>${label}</td><td>${item.n}</td><td>${item.positive_pct}%</td><td>${item.average_return_pct}%</td><td>${item.p10_pct}%～${item.p90_pct}%</td></tr>`
-      : `<tr><td>${label}</td><td colspan="4">歷史樣本不足</td></tr>`;
-  }).join("");
-  $("stockOut").innerHTML = (cached ? '<p class="note">瀏覽器保存的結果 · ' + esc(s.savedAt || "") + '（資料日期 ' + esc(s.asof || "") + '）</p>' : "") +
-    `<div class="mcs">${quotePanel}</div>\n      <p class="sig" style="font-size:1.5rem">${esc(s.code)} 最近完整日線收盤價：${s.last}<small>資料日期 ${esc(s.asof)}</small></p>
-      <p>此股 Beta ${s.beta}（與加權指數歷史報酬的共變程度，並非未來方向預測）。</p>
-      <p>${e ? `此股自身歷史樣本（${e.n} 筆）中，之後 5 日平均報酬 <b>${e.avg}%</b>，正報酬比例 ${e.win}%，歷史 10%～90% 區間為 <b>${e.p10}% 到 ${e.p90}%</b>。` : "此股目前沒有足夠的歷史樣本。"}</p>
-      <p class="note">20 日動能 ${s.mom20}%，年化波動 ${s.vol60}%。以下新增中長期研究，資料預設盡可能取得 10 年日線；實際長度依標的上市時間與來源可用性而定。資料期間：${esc(model.history_start || s.history_start || "—")}～${esc(model.history_end || s.asof)}（${Number(model.history_sessions || s.history_sessions || 0).toLocaleString("zh-TW")} 個交易日）。</p>
-      <h2 style="margin-top:16px">個股中長期漲跌評估</h2>
-      <p class="note">與大盤中長期儀表板採相同的 1／3／6 個月研究期間。評估指定期間後的累積報酬方向；正報酬機率僅在歷史樣本外資料完成校準後顯示。</p>
-      <div class="mcs">${directionCards}</div>
-      <h3 style="margin-top:14px">近期資料暫行方向訊號</h3>
-      <p class="note">正式模型尚未完成訓練或校準時，改以最近價格動能、均線趨勢、相對大盤表現及 RSI 提供方向參考。這是規則式技術快照，未經樣本外驗證；不顯示預測機率，也不取代正式模型。</p>
-      <div class="mcs">${recentDirectionCards}</div>
-      <div style="overflow-x:auto"><table><thead><tr><th>期間</th><th>正報酬機率（校準後）</th><th>樣本外方向準確率</th><th>保留測試期間</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <h3 style="margin-top:12px">逐年樣本外穩健性</h3>
-      <div style="overflow-x:auto"><table><thead><tr><th>期間</th><th>年份</th><th>樣本數</th><th>方向準確率</th><th>Brier</th><th>Brier Skill</th></tr></thead><tbody>${annualRows || '<tr><td colspan="6">尚無足夠的逐年樣本外資料</td></tr>'}</tbody></table></div>
-      <p class="note">95% 信賴區間採移動區塊自助法，考慮相鄰交易日標籤重疊造成的部分相關性；樣本不足時不顯示區間。逐年結果用來檢查模型是否只在少數年份有效。</p>
-      <h2 style="margin-top:16px">歷史報酬參考（不是模型預測）</h2>
-      <div style="overflow-x:auto"><table><thead><tr><th>期間</th><th>歷史樣本</th><th>正報酬比例</th><th>平均報酬</th><th>10%～90%區間</th></tr></thead><tbody>${historicalRows}</tbody></table></div>
-      <p class="note">歷史報酬統計採重疊視窗，樣本彼此並非獨立；不得解讀為未來機率。模型以價格、成交量與大盤相對特徵進行時間序列驗證；歷史財報未具備完整公告時點資料，因此不納入模型訓練。</p>
-      <h2 style="margin-top:16px">財報體檢（參考，未納入模型）</h2>` +
-    (s.fundamentals.length ? `<table><thead><tr><th>項目</th><th>數值</th><th>判讀</th></tr></thead><tbody>${s.fundamentals.map(f => `<tr><td>${esc(f.item)}</td><td>${esc(f.value)}</td><td>${fl[f.flag + 1]}</td></tr>`).join("")}</tbody></table>` : '<p class="note">抓不到這檔的財報資料。</p>') +
-    '<p class="note">財報來自 Yahoo，台股欄位常不完整，請對照公開資訊觀測站。沒有「當時公布」的歷史財報可回測，因此只作參考，不調整模型。</p>';
-}
-$("go").onclick = async () => {
-  if (window._stockAnalysisActive) return;
-  const code = $("code").value.trim();
-  if (!code) return;
-  window._stockAnalysisActive = true;
-  const button = $("go");
-  button.disabled = true;
-  $("stockOut").innerHTML = '<p class="note">正在啟動個股分析工作…</p>';
-  try {
-    const created = await api("/api/stock/jobs", {code}, 20000);
-    const jobId = created.job_id;
-    if (!jobId) throw new Error("分析服務未建立工作編號");
-    const startedAt = Date.now();
-    let delay = 2000;
-    while (Date.now() - startedAt < 15 * 60 * 1000) {
-      await new Promise(resolve => setTimeout(resolve, delay));
-      const response = await fetchTimed("/api/stock/jobs/" + encodeURIComponent(jobId), {cache: "no-store"}, 20000);
-      const state = await response.json();
-      if (!response.ok && response.status !== 202) {
-        throw new Error(state.error || "讀取分析進度失敗（HTTP " + response.status + "）");
-      }
-      if (state.state === "completed") {
-        if (!state.result || typeof state.result !== "object") throw new Error("分析結果格式錯誤");
-        renderStock(state.result, false);
-        saveStockHistory(state.result);
-        return;
-      }
-      if (state.state === "failed") throw new Error(state.error || "個股分析失敗");
-      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      const label = state.state === "starting" ? "正在喚醒分析服務" :
-        state.state === "queued" ? "已排入分析佇列" : "模型正在研究個股資料";
-      $("stockOut").innerHTML = '<p class="note">' + label + "… 已等待 " + elapsed + " 秒，請勿關閉此頁面。</p>";
-      delay = Math.min(5000, delay + 500);
-    }
-    throw new Error("分析超過 15 分鐘仍未完成，請稍後重新查詢。");
-  } catch (err) {
-    const message = err && err.name === "AbortError"
-      ? "連線逾時，請稍後重試。"
-      : (err && err.message ? err.message : "連線失敗，請重新整理後再試。");
-    $("stockOut").innerHTML = '<p class="note">個股查詢失敗：' + esc(message) + '</p>';
-  } finally {
-    button.disabled = false;
-    window._stockAnalysisActive = false;
-  }
-};
-$("code").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
-
-// 底部導覽：切換隔日／一週／個股／設定內容
- document.querySelectorAll(".tabs [data-t]").forEach(button => {
-  button.addEventListener("click", () => {
-    const key = button.dataset.t;
-    const panel = $("tab-" + key);
-    if (!panel || button.hidden) return;
-    document.querySelectorAll('main > [id^="tab-"]').forEach(el => { el.hidden = true; });
-    panel.hidden = false;
-    document.querySelectorAll(".tabs [data-t]").forEach(el => el.classList.toggle("on", el === button));
-    window.scrollTo({top: 0, behavior: "auto"});
-  });
-});
-
-renderStockHistory();
-loadAll();
-</script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="liquid-refraction"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="22" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="liquid-refraction-strong"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.09" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="38" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>
 </body>
 </html>
