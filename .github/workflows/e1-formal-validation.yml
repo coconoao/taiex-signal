@@ -1,8 +1,5 @@
 name: E1 formal-data validation (manual, read-only)
 
-# Draft on feat/price-layer-direct-ridge. Manual trigger only: running this
-# requires explicit authorization (it reads production Supabase cache via
-# the existing repository secrets; it never writes to Supabase).
 on:
   workflow_dispatch:
 
@@ -54,16 +51,17 @@ jobs:
               raise SystemExit("Missing production CSVs: " + ", ".join(missing))
           print("Fetched (updated_at):", found)
           PY
-      - name: Run E1 dev re-run on frozen production snapshot (holdout sealed)
+      - name: Run E1 holdout one-shot (authorized)
         env:
           E1_DATA_DIR: /tmp/taiex-e1-cache
-          E1_REPORT_PATH: e1-formal-validation.json
-        run: python research_e1_formal_validation.py
-      - name: Upload E1 formal validation report
+          E1_HOLDOUT_AUTHORIZED: "1"
+          E1_HOLDOUT_REPORT_PATH: e1-holdout-oneshot.json
+        run: python research_e1_holdout_oneshot.py
+      - name: Upload E1 holdout report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e1-formal-validation
-          path: e1-formal-validation.json
+          name: e1-holdout-oneshot
+          path: e1-holdout-oneshot.json
           if-no-files-found: ignore
           retention-days: 30
