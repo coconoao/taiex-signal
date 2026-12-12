@@ -485,7 +485,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     <section class="card area-intraday" id="intradayCard" aria-label="盤中修正">
       <p class="section-label">盤中修正 · 每 5 分鐘一版</p>
       <div id="intradayRows"></div>
-      <div class="warn" role="alert">資料已超過 3 分鐘未更新，請勿依此操作。</div>
+      <div class="warn" role="alert">行情未更新或已超過 3 分鐘，請勿依此操作。</div>
       <p class="small">盤中只修正盤前訊號，不產生新的追價訊號。行情來源可能延遲，以更新時間為準。</p>
       
     </section>
@@ -620,7 +620,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     <!-- 管理員限定：使用者管理（舊 /admin 頁還原進設定頁） -->
     <section class="card admin-only" id="adminUsersCard" aria-label="使用者管理（管理員限定）">
       <p class="section-label">管理員限定</p><h2 class="card-title">使用者管理</h2>
-      <p class="small">只有管理員能操作。核准後可使用網站；拒絕或撤銷後會立即失去存取權。核准後可使用網站；拒絕或撤銷後立即失去存取權。</p>
+      <p class="small">只有管理員能操作。核准後可使用網站；拒絕或撤銷後會立即失去存取權。</p>
       <p class="small" id="adminUsersCount" role="status"></p>
       <div id="adminUsersList"></div>
       <p class="small" id="adminUsersMsg" role="status"></p>
@@ -695,7 +695,7 @@ function renderSignals(s){
  $("mainReason").textContent="D+1 預期收盤 "+num(d1.forecast_close,0)+" 點"+(d1.target_date?"（"+d1.target_date+"）":"")+"（相對基準收盤）；正式模型未切換，shadow 並行驗證中。";
  const lamp=ret==null?["—","weak"]:Math.abs(ret)>=.5?["強訊號","strong"]:Math.abs(ret)>=.2?["中訊號","medium"]:["弱訊號","weak"];
  $("lampText").textContent=lamp[0];$("lampDot").className="lamp "+lamp[1];
- if(typeof s.prob_up==="number"){$("probBar").style.width=(s.prob_up*100)+"%";$("probText").textContent="上漲機率 "+Math.round(s.prob_up*100)+"%";}
+ if(typeof s.prob_up==="number"){$("probBar").style.width=Math.min(100,Math.max(0,s.prob_up*100))+"%";$("probText").textContent="上漲機率 "+Math.round(s.prob_up*100)+"%";}
  else{$("probBar").style.width="0%";$("probText").textContent="方向機率：待串接（後端未提供校準機率）";}
  $("horizons").innerHTML=sessions.length?sessions.map((h,i)=>{
   const v=h.validation||h.routed_forecast_validation||{};
@@ -715,7 +715,7 @@ function renderSignals(s){
  if(bt.hold_win_rate!=null)hist.push(["持有勝率",bt.hold_win_rate]);
  const v1=(d1.validation||d1.routed_forecast_validation||{});
  if(v1.within_0_7_pct_pct!=null)hist.push(["D+1 ±0.7% 命中率",v1.within_0_7_pct_pct]);
- $("history").innerHTML=hist.length?hist.map(r=>`<div class="bar"><span>${esc(r[0])}</span><span class="track"><i style="width:${Math.min(100,r[1])}%"></i></span><b>${num(r[1],1)}%</b></div>`).join("")
+ $("history").innerHTML=hist.length?hist.map(r=>`<div class="bar"><span>${esc(r[0])}</span><span class="track"><i style="width:${Math.min(100,Math.max(0,r[1]))}%"></i></span><b>${num(r[1],1)}%</b></div>`).join("")
   +`<p class="small">樣本 ${bt.days??v1.oos_samples??"—"} 日；歷史不保證未來。</p>`:'<p class="small">歷史表現待串接。</p>';
  const layers=s.layers||{};
  $("layerRows").innerHTML=Object.keys(layers).length?Object.entries(layers).map(([k,v])=>row(k,num(v,3),cls(v))).join("")
@@ -739,7 +739,7 @@ function renderIntraday(q){
   +row("預期收盤",d1.forecast_close?num(d1.forecast_close,0)+" 點":"—")
   +row("失效條件","待串接（門檻未回測，不顯示假條件）")
   +row("行情時間",q?.time||"—");
- $("freshDot").classList.toggle("stale",!q);
+ $("freshDot").classList.toggle("stale",!q);$("intradayCard").classList.toggle("is-stale",!q);
 }
 async function loadQuote(){
  try{const q=await getJSON("/api/quote");
@@ -760,8 +760,8 @@ async function loadWeekly(){
    return x?`<tr><td>${label}</td><td>${x.n??"—"}／${x.overlap_n??"—"}</td><td>${num(x.positive_rate,1)}%</td><td>${x.positive_rate_ci95?num(x.positive_rate_ci95[0],1)+"～"+num(x.positive_rate_ci95[1],1)+"%":"—"}</td><td>${pct(x.mean)}／${pct(x.median)}</td><td>${pct(x.p10,1)}～${pct(x.p90,1)}</td></tr>`
    :`<tr><td>${label}</td><td colspan="5">待串接</td></tr>`}).join("");
   $("weeklyModelRows").innerHTML=row("驗證狀態","研究中／參考性未驗證（不給燈號）")+row("研究模型上漲機率（未驗證）",w.prob_up==null?"—":Math.round(w.prob_up*100)+"%")
-   +row("歷史方向準確率（研究期）",num(w.direction_acc,1)+"%")+row("樣本",w.days??"—")+row("資料日期",w.asof||"—");
- }catch(e){$("weeklyRows").innerHTML='<tr><td colspan="6">長線資料暫時無法取得</td></tr>'}
+   +row("歷史方向準確率（研究期）",w.direction_acc==null?"—":num(w.direction_acc,1)+"%")+row("樣本",w.days??"—")+row("資料日期",w.asof||"—");
+ }catch(e){$("weeklyRows").innerHTML='<tr><td colspan="6">長線資料暫時無法取得</td></tr>';$("weeklyModelRows").innerHTML='<p class="small">長線模型資料暫時無法取得（研究中／參考性未驗證）。</p>'}
 }
 async function loadNews(){
  // 新聞是分析師的分析參考（後端 analyst workflow 吃 news.json），前端不顯示綜合分析；
@@ -806,7 +806,7 @@ $("reloadBtn").addEventListener("click",()=>{$("reloadMsg").textContent="更新�
 setInterval(()=>{if(!document.hidden)loadQuote()},30000);
 
 /* 個股：自選存本機，查詢經 /api/stock/jobs */
-let watch=JSON.parse(localStorage.getItem("taiex_watchlist")||'["2330","0050"]');
+let watch;try{watch=JSON.parse(localStorage.getItem("taiex_watchlist")||'["2330","0050"]');if(!Array.isArray(watch))watch=["2330","0050"]}catch(e){watch=["2330","0050"]}
 function renderWatch(filter=""){
  const list=watch.filter(c=>!filter||c.includes(filter));
  $("watchlist").innerHTML=list.length?list.map(c=>`<button type="button" class="stock-row" data-code="${esc(c)}"><span><span class="name">${esc(c)}</span></span><span class="code">點選查詢中長期研究</span></button>`).join("")
@@ -818,7 +818,7 @@ function renderStock(r){
  const iq=r.intraday_quote||{};
  $("stockPrice").textContent=num(iq.price??r.last,2);
  $("stockChange").textContent=iq.available?("盤中漲跌 "+pct(iq.change_percent)+" · "+(iq.updated_at||iq.trade_time||"")):"最新收盤（盤中報價待串接）";
- $("stockQuoteRows").innerHTML=row("Beta",num(r.beta))+row("20 日動能",pct(r.mom20,1))+row("60 日波動（年化）",num(r.vol60,1)+"%")
+ $("stockQuoteRows").innerHTML=row("Beta",num(r.beta))+row("20 日動能",pct(r.mom20,1))+row("60 日波動（年化）",r.vol60==null?"—":num(r.vol60,1)+"%")
   +row("歷史樣本",(r.history_sessions??"—")+" 日");
  $("stockLampText").textContent="個股訊號：研究中／參考性未驗證（不顯示燈號）";$("stockLampDot").style.display="none";
  $("stockProbBar").style.width="0%";$("stockProbText").textContent="盤中上漲機率：待串接";
