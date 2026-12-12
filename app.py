@@ -169,15 +169,19 @@ def get_site_stock_job(site_job_id):
             _SITE_STOCK_JOBS.pop(site_job_id, None)
             job = {}
     if not job:
-        return {"state": "failed", "error": "分析工作已逾時，請重新查詢"}, 410
+        return {"state": "failed", "error": "分析工作已逾時，請重新查詢",
+                "diagnostic_code": "site_job_expired"}, 200
     if job["state"] == "starting":
         return {"state": "starting"}, 202
     if job["state"] == "failed":
+        # 200, not 502: the dashboard fetch helper throws on !ok and would
+        # discard error/diagnostic_code, showing only a generic HTTP code.
         return {
             "state": "failed",
             "error": job.get("error", "個股分析工作啟動失敗"),
-            "diagnostic_code": _safe_diagnostic(job.get("diagnostic_code")),
-        }, 502
+            "diagnostic_code": _safe_diagnostic(job.get("diagnostic_code"))
+            or "site_job_failed",
+        }, 200
     req = urllib.request.Request(
         STOCK_WORKER_URL + "/analysis-jobs/" + job["remote_id"],
         headers={"Authorization": "Bearer " + STOCK_WORKER_TOKEN, "Cache-Control": "no-cache"},
@@ -192,7 +196,13 @@ def get_site_stock_job(site_job_id):
             result = payload.get("result")
             status = int(payload.get("analysis_http_status", 500))
             if status != 200:
-                diagnostic = _safe_diagnostic((result or {}).get("diagnostic_code"))
+                # Old worker builds omitted diagnostic_code from the payload
+                # entirely (log-only); synthesize a visible marker so the
+                # failure chain is never silent again.
+                diagnostic = _safe_diagnostic(
+                    (result or {}).get("diagnostic_code")
+                    if isinstance(result, dict) else None
+                ) or "worker_no_diagnostic"
                 print(
                     "[stock-worker] analysis failed diagnostic=%s" % diagnostic,
                     flush=True,
@@ -202,11 +212,11 @@ def get_site_stock_job(site_job_id):
                     if current is not None:
                         current["finished_at"] = time.time()
                         current["state"] = "failed"
-                        current["error"] = (result or {}).get("error", "個股分析失敗")
+                        current["error"] = (result or {}).get("error", "個股分析失敗") if isinstance(result, dict) else "個股分析失敗"
                         current["diagnostic_code"] = diagnostic
                 return {
                     "state": "failed",
-                    "error": (result or {}).get("error", "個股分析失敗"),
+                    "error": (result or {}).get("error", "個股分析失敗") if isinstance(result, dict) else "個股分析失敗",
                     "diagnostic_code": diagnostic,
                 }, 200
             with _SITE_STOCK_JOB_LOCK:
@@ -217,7 +227,8 @@ def get_site_stock_job(site_job_id):
         return {"state": payload.get("state", "running")}, 202
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
-            return {"state": "failed", "error": "分析工作不存在或已過期，請重新查詢"}, 404
+            return {"state": "failed", "error": "分析工作不存在或已過期，請重新查詢",
+                    "diagnostic_code": "worker_job_not_found"}, 200
         raise StockWorkerGatewayError("讀取個股分析進度失敗（HTTP %s）" % exc.code)
     except Exception as exc:
         if isinstance(exc, StockWorkerGatewayError):
@@ -248,6 +259,8 @@ def warm_stock_worker(timeout=90):
             with urllib.request.urlopen(req, timeout=min(15, max(1, deadline - time.monotonic()))) as response:
                 health = json.loads(response.read().decode("utf-8"))
             if response.status == 200 and isinstance(health, dict) and health.get("ok") is True:
+                print("[stock-worker] health ok version=%s"
+                      % health.get("version", "unknown-old-build"), flush=True)
                 return
             last_error = "子服務健康檢查回傳格式錯誤"
         except urllib.error.HTTPError as exc:
@@ -1224,7 +1237,9 @@ class H(SimpleHTTPRequestHandler):
                 payload, status = get_site_stock_job(site_job_id)
                 return self.send_json(payload or {"error": "分析工作不存在"}, status)
             except StockWorkerGatewayError as e:
-                return self.send_json({"error": str(e)}, 502)
+                return self.send_json(
+                    {"state": "failed", "error": str(e),
+                     "diagnostic_code": "worker_gateway_error"}, 200)
         if u.path in ("/api/quote", "/api/stock"):
             if u.path == "/api/quote":
                 try:

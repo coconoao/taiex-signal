@@ -680,8 +680,8 @@ const incPct=(sessions,i,baseClose)=>{
  return null;
 };
 const incJoin=(sessions,baseClose)=>(sessions||[]).map((x,i)=>pct(incPct(sessions,i,baseClose))).join(" / ");
-async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(u+" HTTP "+r.status);return r.json()}
-async function postJSON(u,body){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"dash"},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d}
+async function getJSON(u){const r=await fetch(u,{cache:"no-store"});const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(((d&&d.error)||(u+" HTTP "+r.status))+((d&&d.diagnostic_code)?"（診斷碼："+d.diagnostic_code+"）":""));return d}
+async function postJSON(u,body){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"dash"},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error((d.error||("HTTP "+r.status))+(d.diagnostic_code?"（診斷碼："+d.diagnostic_code+"）":""));return d}
 let SIGNALS=null,NEWS=null;
 
 function renderSignals(s){
