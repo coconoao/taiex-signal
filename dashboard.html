@@ -643,9 +643,9 @@ let SIGNALS=null,NEWS=null;
 
 function renderSignals(s){
  SIGNALS=s;const f=s.forecast||{},router=f.regime_router||{};
- const sessions=(router.sessions&&router.sessions.length?router.sessions:f.sessions)||[];
+ const sessions=f.sessions||[]; // 主訊號=正式模型；regime_router 為研究版，不得取代正式預測
  const d1=sessions[0]||{},ret=d1.predicted_return_pct;
- $("asof").textContent="盤前訊號 · 資料日期 "+(f.asof||s.asof||"—")+(s.demo?"（示範資料）":"");
+ $("asof").textContent="盤前訊號 · 資料日期 "+(f.asof||s.asof||"—")+" · 模型 "+(f.model_version||"—")+(s.computed_at?" · 產出 "+new Date(s.computed_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):" · 產出時間未知")+(s.demo?"（示範資料）":"");
  $("freshness").textContent="基準收盤 "+num(f.base_close??s.market?.close,2);
  const label=ret==null?(s.signal||"資料不足"):ret>.05?"偏多":ret<-.05?"偏空":"中性";
  const sig=$("mainSignal");sig.textContent=label+(ret==null?"":" "+pct(ret));sig.className="signal "+cls(ret||0);
@@ -680,11 +680,11 @@ function renderSignals(s){
  const cand=f.research_candidates||[];
  $("trialRows").innerHTML=cand.length?cand.map(c=>row(c.model_version||("Ridge α="+c.ridge_alpha),
    (c.sessions||[]).map(x=>pct(x.predicted_return_pct)).join(" / "))).join(""):'<p class="small">研究候選待串接。</p>';
- $("researchRows").innerHTML=row("正式模型",f.model_version||"—")+row("狀態",f.status||"—")+row("方法",f.method||"direct Ridge");
+ $("researchRows").innerHTML=row("正式模型",f.model_version||"—")+row("狀態",f.status||"—")+row("方法",f.method||"direct Ridge")+((router.sessions||[]).length?row("Router 研究版（不取代正式）",(router.sessions||[]).map(x=>pct(x.predicted_return_pct)).join(" / "))+row("Router 版本",router.model_version||"four-regime-router"):"");
  renderIntraday();
 }
 function renderIntraday(q){
- const f=SIGNALS?.forecast||{},sessions=(f.regime_router?.sessions?.length?f.regime_router.sessions:f.sessions)||[],d1=sessions[0]||{};
+ const f=SIGNALS?.forecast||{},sessions=f.sessions||[],d1=sessions[0]||{};
  const price=q?.last,remain=(price&&d1.forecast_close)?(d1.forecast_close/price-1)*100:null;
  $("intradayRows").innerHTML=row("目前指數／行情",price?num(price,2):"載入中…")
   +row("剩餘預測空間（至 D+1 預期）",remain==null?"待串接":pct(remain),cls(remain||0))
