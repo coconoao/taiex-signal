@@ -1,0 +1,66 @@
+name: Analyst brief (premarket, evidence+debate)
+on:
+  schedule:
+    - cron: "47 23 * * 0-4"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: analyst-daily
+  cancel-in-progress: false
+jobs:
+  analyst:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch signals/news/records (Supabase GET only)
+        env:
+          TAIEX_STORAGE: supabase
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          python - <<'PY'
+          import urllib.parse
+          from pathlib import Path
+          import storage
+          names = ("signals.json", "news.json", "analyst_daily.jsonl")
+          q = urllib.parse.urlencode({"select": "key,content,updated_at",
+              "key": "in.(" + ",".join(names) + ")"})
+          rows = storage._request("GET", storage.TABLE + "?" + q)
+          for row in rows:
+              if row.get("key") in names and isinstance(row.get("content"), str):
+                  Path(row["key"]).write_text(row["content"], encoding="utf-8")
+                  print(row["key"], row.get("updated_at"))
+          PY
+      - name: Build analyst brief (evidence + debate)
+        run: |
+          ORIGIN=$(python - <<'PY'
+          from datetime import date, timedelta
+          from zoneinfo import ZoneInfo
+          from datetime import datetime
+          d = datetime.now(ZoneInfo("Asia/Taipei")).date()
+          while d.weekday() >= 5:
+              d += timedelta(days=1)
+          print(d.isoformat())
+          PY
+          )
+          echo "origin=$ORIGIN"
+          python analyst/build_analyst_brief.py --origin "$ORIGIN" \
+            --signals signals.json --news news.json \
+            --out analyst.json --append-record analyst_daily.jsonl
+      - name: Publish to Supabase site_data (analyst files only)
+        env:
+          TAIEX_STORAGE: supabase
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python storage.py save-analyst
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: analyst-brief
+          path: analyst.json
+          if-no-files-found: ignore
