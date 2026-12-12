@@ -900,7 +900,7 @@ function switchView(name){
  if(location.hash!=="#"+name) history.replaceState(null,"","#"+name);
  window.scrollTo({top:0,behavior:"instant"});
 }
-let drag=null, suppressClick=false;
+let drag=null, suppressClickUntil=0;
 function tabIndexFromX(clientX){
  const r=tabbar.getBoundingClientRect();
  const x=Math.min(Math.max(clientX-r.left,0),r.width);
@@ -922,7 +922,7 @@ function previewTab(i,clientX){
 tabbar.addEventListener("pointerdown",e=>{
  if(e.button!==undefined&&e.button!==0) return;
  drag={id:e.pointerId,startX:e.clientX,index:tabIndexFromX(e.clientX),moved:false};
- tabbar.setPointerCapture(e.pointerId);
+ try{tabbar.setPointerCapture(e.pointerId);}catch(_){}
  /* Press-and-hold without moving stays clean: refraction starts
     only once the finger actually drags (see pointermove). */
 });
@@ -936,18 +936,23 @@ tabbar.addEventListener("pointermove",e=>{
 function endDrag(e,commit){
  if(!drag||e.pointerId!==drag.id) return;
  const target=tabButtons[drag.index].dataset.view;
- suppressClick=drag.moved;
  drag=null;
  tabbar.classList.remove("is-dragging");
  tabButtons.forEach(b=>b.classList.remove("is-preview"));
- if(commit&&suppressClick) switchView(target); /* dragged: snap + fade to clean */
- else if(!commit) movePill(tabButtons.find(b=>b.dataset.view===currentView));
- /* plain tap (no drag): click handler switches, no refraction shown */
+ if(commit){
+  /* Switch here for BOTH tap and drag: setPointerCapture(tabbar) on
+     pointerdown retargets pointerup/click to the tabbar, so the
+     button click handler may never fire for a plain tap. The click
+     handler below is only a fallback (keyboard / no-pointer) and is
+     suppressed briefly to avoid a duplicate switch. */
+  suppressClickUntil=Date.now()+500;
+  switchView(target);
+ } else movePill(tabButtons.find(b=>b.dataset.view===currentView));
 }
 tabbar.addEventListener("pointerup",e=>endDrag(e,true));
 tabbar.addEventListener("pointercancel",e=>endDrag(e,false));
 tabButtons.forEach(b=>b.addEventListener("click",()=>{
- if(suppressClick){suppressClick=false;return;}
+ if(Date.now()<suppressClickUntil) return; /* already switched on pointerup */
  switchView(b.dataset.view);
 }));
 window.addEventListener("resize",()=>movePill(tabButtons.find(b=>b.dataset.view===currentView)));
