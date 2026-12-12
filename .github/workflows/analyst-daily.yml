@@ -43,7 +43,8 @@ jobs:
           from zoneinfo import ZoneInfo
           from datetime import datetime
           d = datetime.now(ZoneInfo("Asia/Taipei")).date()
-          while d.weekday() >= 5:
+          HOLIDAYS = {"2026-01-01", "2026-02-12", "2026-02-13", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-27", "2026-04-03", "2026-04-06", "2026-05-01", "2026-06-19", "2026-09-25", "2026-09-28", "2026-10-09", "2026-10-26", "2026-12-25", "2027-01-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", "2027-03-01", "2027-04-05", "2027-04-06", "2027-04-30", "2027-06-09", "2027-09-15", "2027-09-28", "2027-10-11", "2027-10-25", "2027-12-24", "2027-12-31"}
+          while d.weekday() >= 5 or d.isoformat() in HOLIDAYS:
               d += timedelta(days=1)
           print(d.isoformat())
           PY
@@ -62,5 +63,7 @@ jobs:
         if: always()
         with:
           name: analyst-brief
-          path: analyst.json
+          path: |
+            analyst.json
+            analyst_daily.jsonl
           if-no-files-found: ignore
