@@ -216,7 +216,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.12;margin:
 .area-hero{order:1}.area-analyst{order:2}.area-horizons{order:3}
 .area-intraday{order:4}.area-shadow{order:5}.area-history{order:6}
 /* analyst brief: collapsed one-line summary under the main signal */
-.analyst-card{padding-top:6px;padding-bottom:6px}
+.analyst-card,.slim-card{padding-top:6px;padding-bottom:6px}
 .analyst-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
 .analyst-title{font-size:17px;font-weight:600}
 .analyst-meta{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px;
@@ -531,8 +531,9 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     </div>
     <section class="card"><details><summary>歷史回測（滾動式、已扣成本） <span class="hint"></span></summary>
       <div id="backtestRows"><p class="small">載入中…</p></div></details></section>
-    <section class="card"><p class="section-label">新聞綜合分析</p><h2 class="card-title">主題與事件脈絡</h2>
-      <p class="small">新聞標題與綜合分數僅供參考，不代表因果或買賣訊號。</p><div id="newsRows"><p class="small">新聞載入中…</p></p></section>
+    <!-- 新聞綜合分析：收進摺疊最底層，預設收縮不佔版面 -->
+    <section class="card slim-card"><details><summary>新聞綜合分析 <span class="hint"></span></summary>
+      <p class="small">新聞標題與綜合分數僅供參考，不代表因果或買賣訊號。</p><div id="newsRows"><p class="small">新聞載入中…</p></div></details></section>
   </div>
   </div><!-- /view-daily -->
 
