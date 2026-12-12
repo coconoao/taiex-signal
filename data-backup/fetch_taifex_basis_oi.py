@@ -55,7 +55,10 @@ def months(start, end):
         cur = dt.date(cur.year + (cur.month == 12), cur.month % 12 + 1, 1)
 
 def decode(raw):
-    for enc in ("cp950", "utf-8-sig", "big5"):
+    # utf-8-sig 優先：轉碼 UTF-8 的舊快取不可被 cp950 誤解碼；原始 cp950
+    # 位元組過不了 UTF-8 解碼、自動落到 cp950（與
+    # fetch_taifex_night_gemini.decode_taifex_bytes 一致，新舊快取可混存）。
+    for enc in ("utf-8-sig", "cp950", "big5", "utf-8"):
         try: return raw.decode(enc)
         except UnicodeDecodeError: pass
     return raw.decode("utf-8", errors="replace")
