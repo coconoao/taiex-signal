@@ -492,6 +492,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
     <!-- D+1 / D+2 / D+3 -->
     <section class="area-horizons" aria-label="三期預測">
+      <p class="small" style="margin:0 2px 8px">大字為<b>逐日增量</b>（D+2 相對 D+1 預期、D+3 相對 D+2 預期）；「累計」才是相對基準收盤的總幅度，不要把累計看成當天漲幅。</p>
       <div class="horizons-grid" id="horizons"></div>
     </section>
 
@@ -666,6 +667,19 @@ const num=(x,d=2)=>x==null||!isFinite(Number(x))?"—":Number(x).toLocaleString(
 const pct=(x,d=2)=>x==null||!isFinite(Number(x))?"—":(Number(x)>=0?"+":"")+Number(x).toFixed(d)+"%";
 const cls=x=>Number(x)>.05?"up":Number(x)<-.05?"down":"flat";
 const row=(a,b,c="")=>`<div class="row"><span>${esc(a)}</span><b class="${c}">${esc(b)}</b></div>`;
+// predicted_return_pct 是累計報酬（相對基準收盤，模型 target = t.shift(-h)/t-1），
+// 不是逐日報酬。逐日增量優先用後端 change_vs_previous.pct，缺了再由預期收盤/累計推導。
+const incPct=(sessions,i,baseClose)=>{
+ const h=sessions[i]||{};
+ if(h.change_vs_previous&&isFinite(Number(h.change_vs_previous.pct)))return Number(h.change_vs_previous.pct);
+ const prevClose=i===0?baseClose:(sessions[i-1]||{}).forecast_close;
+ if(h.forecast_close&&prevClose)return (h.forecast_close/prevClose-1)*100;
+ if(i===0)return h.predicted_return_pct??null;
+ const prevCum=(sessions[i-1]||{}).predicted_return_pct;
+ if(h.predicted_return_pct!=null&&prevCum!=null)return ((1+h.predicted_return_pct/100)/(1+prevCum/100)-1)*100;
+ return null;
+};
+const incJoin=(sessions,baseClose)=>(sessions||[]).map((x,i)=>pct(incPct(sessions,i,baseClose))).join(" / ");
 async function getJSON(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(u+" HTTP "+r.status);return r.json()}
 async function postJSON(u,body){const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-Requested-With":"dash"},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d}
 let SIGNALS=null,NEWS=null;
@@ -678,16 +692,20 @@ function renderSignals(s){
  $("freshness").textContent="基準收盤 "+num(f.base_close??s.market?.close,2);
  const label=ret==null?(s.signal||"資料不足"):ret>.05?"偏多":ret<-.05?"偏空":"中性";
  const sig=$("mainSignal");sig.textContent=label+(ret==null?"":" "+pct(ret));sig.className="signal "+cls(ret||0);
- $("mainReason").textContent="D+1 預期收盤 "+num(d1.forecast_close,0)+" 點"+(d1.target_date?"（"+d1.target_date+"）":"")+"；正式模型未切換，shadow 並行驗證中。";
+ $("mainReason").textContent="D+1 預期收盤 "+num(d1.forecast_close,0)+" 點"+(d1.target_date?"（"+d1.target_date+"）":"")+"（相對基準收盤）；正式模型未切換，shadow 並行驗證中。";
  const lamp=ret==null?["—","weak"]:Math.abs(ret)>=.5?["強訊號","strong"]:Math.abs(ret)>=.2?["中訊號","medium"]:["弱訊號","weak"];
  $("lampText").textContent=lamp[0];$("lampDot").className="lamp "+lamp[1];
  if(typeof s.prob_up==="number"){$("probBar").style.width=(s.prob_up*100)+"%";$("probText").textContent="上漲機率 "+Math.round(s.prob_up*100)+"%";}
  else{$("probBar").style.width="0%";$("probText").textContent="方向機率：待串接（後端未提供校準機率）";}
  $("horizons").innerHTML=sessions.length?sessions.map((h,i)=>{
   const v=h.validation||h.routed_forecast_validation||{};
+  const inc=incPct(sessions,i,f.base_close??s.market?.close);
+  const incLabel=i===0?"逐日增量（相對基準收盤）":`逐日增量（相對 D+${i} 預期）`;
+  const cumLine=i===0?"":`<br>累計（相對基準收盤）${pct(h.predicted_return_pct)}`;
   return `<article class="horizon"><div><p class="section-label" style="margin:0">D+${h.horizon_sessions||i+1}${h.target_date?" · "+esc(h.target_date):""}</p>
-  <div class="ret ${cls(h.predicted_return_pct||0)} tnum">${pct(h.predicted_return_pct)}</div></div>
-  <p>預期收盤 ${num(h.forecast_close,0)} 點<br>OOS MAE ${num(v.mae_points,1)} 點（n=${v.oos_samples??"—"}）</p></article>`}).join("")
+  <div class="ret ${cls(inc||0)} tnum">${pct(inc)}</div>
+  <p class="small" style="text-align:left;margin:0">${incLabel}</p></div>
+  <p>預期收盤 ${num(h.forecast_close,0)} 點${cumLine}<br>OOS MAE ${num(v.mae_points,1)} 點（n=${v.oos_samples??"—"}）</p></article>`}).join("")
   :'<p class="small">三日預測資料不足或待串接。</p>';
  // shadow: no endpoint yet
  $("shadowBody").innerHTML='<tr><td colspan="4">待串接：shadow 每日紀錄尚未提供前端 API（2026-12-14 起計）</td></tr>';
@@ -708,8 +726,8 @@ function renderSignals(s){
   :'<p class="small">回測資料待串接。</p>';
  const cand=f.research_candidates||[];
  $("trialRows").innerHTML=cand.length?cand.map(c=>row(c.model_version||("Ridge α="+c.ridge_alpha),
-   (c.sessions||[]).map(x=>pct(x.predicted_return_pct)).join(" / "))).join(""):'<p class="small">研究候選待串接。</p>';
- $("researchRows").innerHTML=row("正式模型",f.model_version||"—")+row("狀態",f.status||"—")+row("方法",f.method||"direct Ridge")+((router.sessions||[]).length?row("Router 研究版（不取代正式）",(router.sessions||[]).map(x=>pct(x.predicted_return_pct)).join(" / "))+row("Router 版本",router.model_version||"four-regime-router"):"");
+   "逐日 "+incJoin(c.sessions,f.base_close))).join(""):'<p class="small">研究候選待串接。</p>';
+ $("researchRows").innerHTML=row("正式模型",f.model_version||"—")+row("狀態",f.status||"—")+row("方法",f.method||"direct Ridge")+((router.sessions||[]).length?row("Router 研究版逐日增量（不取代正式）",incJoin(router.sessions,f.base_close))+row("Router 版本",router.model_version||"four-regime-router"):"");
  renderIntraday();
 }
 function renderIntraday(q){
