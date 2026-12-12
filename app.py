@@ -80,6 +80,15 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "").strip().lower()
 STOCK_WORKER_URL = os.environ.get("STOCK_WORKER_URL", "").rstrip("/")
+# Verified production worker (worker-production branch, healthz version
+# fugle-first-*). If STOCK_WORKER_URL points at an old test/staging service
+# whose healthz has no version, jobs are routed here instead; the same
+# bearer token is used and any failure falls back to the configured URL.
+STOCK_WORKER_FALLBACK_URL = os.environ.get(
+    "STOCK_WORKER_FALLBACK_URL", "https://taiex-stock-worker.onrender.com"
+).rstrip("/")
+_WORKER_SELECTION = {"t": 0, "url": ""}
+_WORKER_SELECTION_LOCK = threading.Lock()
 STOCK_WORKER_TOKEN = os.environ.get("STOCK_WORKER_TOKEN", "")
 
 _SITE_STOCK_JOB_LOCK = threading.Lock()
@@ -87,6 +96,54 @@ _SITE_STOCK_JOBS = {}
 _SITE_STOCK_JOB_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="site-stock-job")
 _SITE_STOCK_JOB_TTL = 1800
 
+
+
+def _probe_worker_version(url):
+    """Return healthz version ('' for old builds), or None if unreachable."""
+    for _ in range(6):
+        try:
+            req = urllib.request.Request(
+                url + "/healthz", headers={"Cache-Control": "no-cache"}, method="GET")
+            with urllib.request.urlopen(req, timeout=10) as response:
+                health = json.loads(response.read().decode("utf-8"))
+            if isinstance(health, dict) and health.get("ok") is True:
+                version = health.get("version")
+                return version if isinstance(version, str) else ""
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (502, 503, 504):
+                return None
+        except Exception:
+            pass
+        time.sleep(3)
+    return None
+
+
+def _select_stock_worker_url():
+    """Route to a worker build that carries diagnostics/Fugle fallback.
+
+    Old test/staging services answer healthz without a version and return
+    failures without diagnostic_code (worker_no_diagnostic). The verified
+    production worker reports a version; prefer it in that case.
+    """
+    if not STOCK_WORKER_URL:
+        return STOCK_WORKER_URL
+    now = time.time()
+    with _WORKER_SELECTION_LOCK:
+        if _WORKER_SELECTION["url"] and now - _WORKER_SELECTION["t"] < 600:
+            return _WORKER_SELECTION["url"]
+    primary_version = _probe_worker_version(STOCK_WORKER_URL)
+    selected = STOCK_WORKER_URL
+    if primary_version == "" and STOCK_WORKER_FALLBACK_URL != STOCK_WORKER_URL:
+        fallback_version = _probe_worker_version(STOCK_WORKER_FALLBACK_URL)
+        if fallback_version:
+            selected = STOCK_WORKER_FALLBACK_URL
+            print("[stock-worker] configured worker is old build (no version); "
+                  "routing to production worker version=%s" % fallback_version,
+                  flush=True)
+    if primary_version is not None:
+        with _WORKER_SELECTION_LOCK:
+            _WORKER_SELECTION.update({"t": now, "url": selected})
+    return selected
 
 def _safe_diagnostic(value):
     """Pass through only bounded, enum-like worker diagnostic codes.
@@ -100,11 +157,12 @@ def _safe_diagnostic(value):
 
 
 def _start_site_stock_job(site_job_id, code):
+    worker_url = _select_stock_worker_url()
     try:
-        warm_stock_worker()
+        warm_stock_worker(worker_url)
         payload = json.dumps({"code": code}).encode("utf-8")
         req = urllib.request.Request(
-            STOCK_WORKER_URL + "/analysis-jobs",
+            worker_url + "/analysis-jobs",
             data=payload,
             headers={
                 "Content-Type": "application/json",
@@ -120,8 +178,16 @@ def _start_site_stock_job(site_job_id, code):
         with _SITE_STOCK_JOB_LOCK:
             job = _SITE_STOCK_JOBS.get(site_job_id)
             if job is not None:
-                job.update({"state": "running", "remote_id": remote_id})
+                job.update({"state": "running", "remote_id": remote_id,
+                        "worker_url": worker_url})
     except Exception as exc:
+        if worker_url != STOCK_WORKER_URL:
+            print("[stock-worker] routed worker failed (%s); retrying configured worker"
+                  % type(exc).__name__, flush=True)
+            with _WORKER_SELECTION_LOCK:
+                _WORKER_SELECTION.update({"t": time.time(), "url": STOCK_WORKER_URL})
+            _start_site_stock_job(site_job_id, code)
+            return
         with _SITE_STOCK_JOB_LOCK:
             job = _SITE_STOCK_JOBS.get(site_job_id)
             if job is not None:
@@ -183,7 +249,7 @@ def get_site_stock_job(site_job_id):
             or "site_job_failed",
         }, 200
     req = urllib.request.Request(
-        STOCK_WORKER_URL + "/analysis-jobs/" + job["remote_id"],
+        (job.get("worker_url") or STOCK_WORKER_URL) + "/analysis-jobs/" + job["remote_id"],
         headers={"Authorization": "Bearer " + STOCK_WORKER_TOKEN, "Cache-Control": "no-cache"},
         method="GET",
     )
@@ -243,15 +309,16 @@ class StockWorkerGatewayError(RuntimeError):
     """The configured stock worker failed or returned an invalid response."""
 
 
-def warm_stock_worker(timeout=90):
+def warm_stock_worker(worker_url=None, timeout=90):
     """Wake the free-tier Worker before analysis; /healthz is intentionally public."""
-    if not STOCK_WORKER_URL:
+    worker_url = worker_url or STOCK_WORKER_URL
+    if not worker_url:
         raise StockServiceUnavailable("個股分析服務尚未設定")
     deadline = time.monotonic() + timeout
     last_error = "尚未收到健康檢查回應"
     while time.monotonic() < deadline:
         req = urllib.request.Request(
-            STOCK_WORKER_URL + "/healthz",
+            worker_url + "/healthz",
             headers={"Cache-Control": "no-cache"},
             method="GET",
         )
@@ -281,11 +348,12 @@ def request_stock_worker(code):
         raise StockServiceUnavailable("個股分析服務尚未設定")
     # Render free services sleep when idle. Wake the isolated Worker first so
     # the analysis request does not become the cold-start request.
-    warm_stock_worker()
+    worker_url = _select_stock_worker_url()
+    warm_stock_worker(worker_url)
     code = str(code or "").strip().upper()
     payload = json.dumps({"code": code}).encode("utf-8")
     req = urllib.request.Request(
-        STOCK_WORKER_URL + "/analyze",
+        worker_url + "/analyze",
         data=payload,
         headers={
             "Content-Type": "application/json",
@@ -324,9 +392,10 @@ def request_stock_worker(code):
 def request_taiex_worker():
     if not STOCK_WORKER_URL or not STOCK_WORKER_TOKEN:
         raise StockServiceUnavailable("即時加權指數服務尚未設定")
-    warm_stock_worker()
+    worker_url = _select_stock_worker_url()
+    warm_stock_worker(worker_url)
     req = urllib.request.Request(
-        STOCK_WORKER_URL + "/api/taiex",
+        worker_url + "/api/taiex",
         headers={"Authorization": "Bearer " + STOCK_WORKER_TOKEN},
         method="GET",
     )
