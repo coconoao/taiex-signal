@@ -847,7 +847,7 @@ async function queryStock(code){
    await new Promise(r=>setTimeout(r,Math.min(2000+i*500,5000)));
    const d=await getJSON("/api/stock/jobs/"+encodeURIComponent(job.job_id));
    if(d.state==="completed"){renderStock(d.result||{});return}
-   if(d.state==="failed")throw new Error(d.error||"分析失敗");
+   if(d.state==="failed")throw new Error((d.error||"分析失敗")+(d.diagnostic_code?"（診斷碼："+d.diagnostic_code+"）":""));
    $("stockTitle").textContent=code+" "+({starting:"啟動中",queued:"排隊中",running:"分析中"}[d.state]||d.state)+"…";
   }
   throw new Error("查詢逾時，請稍後再試");

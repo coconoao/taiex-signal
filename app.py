@@ -88,6 +88,17 @@ _SITE_STOCK_JOB_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="sit
 _SITE_STOCK_JOB_TTL = 1800
 
 
+def _safe_diagnostic(value):
+    """Pass through only bounded, enum-like worker diagnostic codes.
+
+    The worker already allowlists these; re-validate here so nothing
+    unexpected (URLs, payloads, exception text) can reach the frontend.
+    """
+    if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_:.,-]{1,200}", value):
+        return value
+    return None
+
+
 def _start_site_stock_job(site_job_id, code):
     try:
         warm_stock_worker()
@@ -162,7 +173,11 @@ def get_site_stock_job(site_job_id):
     if job["state"] == "starting":
         return {"state": "starting"}, 202
     if job["state"] == "failed":
-        return {"state": "failed", "error": job.get("error", "個股分析工作啟動失敗")}, 502
+        return {
+            "state": "failed",
+            "error": job.get("error", "個股分析工作啟動失敗"),
+            "diagnostic_code": _safe_diagnostic(job.get("diagnostic_code")),
+        }, 502
     req = urllib.request.Request(
         STOCK_WORKER_URL + "/analysis-jobs/" + job["remote_id"],
         headers={"Authorization": "Bearer " + STOCK_WORKER_TOKEN, "Cache-Control": "no-cache"},
@@ -177,13 +192,23 @@ def get_site_stock_job(site_job_id):
             result = payload.get("result")
             status = int(payload.get("analysis_http_status", 500))
             if status != 200:
+                diagnostic = _safe_diagnostic((result or {}).get("diagnostic_code"))
+                print(
+                    "[stock-worker] analysis failed diagnostic=%s" % diagnostic,
+                    flush=True,
+                )
                 with _SITE_STOCK_JOB_LOCK:
                     current = _SITE_STOCK_JOBS.get(site_job_id)
                     if current is not None:
                         current["finished_at"] = time.time()
                         current["state"] = "failed"
                         current["error"] = (result or {}).get("error", "個股分析失敗")
-                return {"state": "failed", "error": (result or {}).get("error", "個股分析失敗")}, 200
+                        current["diagnostic_code"] = diagnostic
+                return {
+                    "state": "failed",
+                    "error": (result or {}).get("error", "個股分析失敗"),
+                    "diagnostic_code": diagnostic,
+                }, 200
             with _SITE_STOCK_JOB_LOCK:
                 current = _SITE_STOCK_JOBS.get(site_job_id)
                 if current is not None:
@@ -263,6 +288,13 @@ def request_stock_worker(code):
         try:
             detail = json.loads(exc.read().decode("utf-8"))
             message = detail.get("error") or "個股分析服務回傳錯誤"
+            diagnostic = _safe_diagnostic(detail.get("diagnostic_code"))
+            if diagnostic:
+                message = "%s（診斷碼：%s）" % (message, diagnostic)
+                print(
+                    "[stock-worker] analyze failed diagnostic=%s" % diagnostic,
+                    flush=True,
+                )
         except Exception:
             message = "個股分析服務回傳 HTTP %s" % exc.code
         if exc.code in (400, 404, 422):
