@@ -24,11 +24,13 @@ _JOBS = {}
 _JOB_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="stock-analysis")
 DIAGNOSTICS_UI_ENABLED = os.environ.get("STAGING_DIAGNOSTICS_UI", "").lower() == "true"
 _SAFE_DIAGNOSTIC = re.compile(
-    r"(?:no_recent_history|provider_invalid_json_shape|provider_error|"
+    r"(?:no_recent_history|insufficient_history|fallback_no_data|"
+    r"(?:finmind|fugle|yahoo)_(?:http_\d{3}|timeout|request_error|no_data|no_key|quota|invalid_shape)|"
+    r"provider_invalid_json_shape|provider_error|"
     r"(?:twse|tpex)_(?:http_\d{3}|network_errno_-?\d{1,4}|timeout|invalid_json|request_error|provider_status|provider_invalid_json_shape|provider_error)|"
     r"(?:exchange_probe_failed|history_fetch_failed):"
-    r"(?:(?:twse|tpex)_(?:http_\d{3}|network_errno_-?\d{1,4}|timeout|invalid_json|request_error|provider_status|provider_invalid_json_shape|provider_error)|provider_invalid_json_shape|provider_error)"
-    r"(?:,(?:(?:twse|tpex)_(?:http_\d{3}|network_errno_-?\d{1,4}|timeout|invalid_json|request_error|provider_status|provider_invalid_json_shape|provider_error)|provider_invalid_json_shape|provider_error)){0,11})"
+    r"(?:(?:twse|tpex|finmind|fugle|yahoo)_(?:http_\d{3}|network_errno_-?\d{1,4}|timeout|invalid_json|request_error|provider_status|provider_invalid_json_shape|provider_error|no_data|no_key|quota|invalid_shape)|provider_invalid_json_shape|provider_error|official_and_finmind)"
+    r"(?:,(?:(?:twse|tpex|finmind|fugle|yahoo)_(?:http_\d{3}|network_errno_-?\d{1,4}|timeout|invalid_json|request_error|provider_status|provider_invalid_json_shape|provider_error|no_data|no_key|quota|invalid_shape)|provider_invalid_json_shape|provider_error)){0,11})"
 )
 
 
@@ -53,7 +55,8 @@ def analyze_code(code):
             detail = match.group(0) if match else "provider_or_data_validation_error"
         print("[stock-worker] official_market_data_unavailable: " + detail, flush=True)
         return {
-            "error": "官方行情來源暫時無法連線或資料不足，請稍後重試"
+            "error": "官方行情來源暫時無法連線或資料不足，請稍後重試",
+            "diagnostic_code": detail,
         }, 503
     except ValueError as exc:
         return {"error": str(exc)[:1000]}, 422
@@ -63,7 +66,10 @@ def analyze_code(code):
             "[stock-worker] analysis_failed: " + type(exc).__name__,
             flush=True,
         )
-        return {"error": "個股分析暫時無法完成，請稍後重試"}, 500
+        return {
+            "error": "個股分析暫時無法完成，請稍後重試",
+            "diagnostic_code": "analysis_failed:" + type(exc).__name__,
+        }, 500
 
 
 def _prune_jobs_locked(now=None):
