@@ -216,7 +216,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.12;margin:
 .area-hero{order:1}.area-analyst{order:2}.area-horizons{order:3}
 .area-intraday{order:4}.area-shadow{order:5}.area-history{order:6}
 /* analyst brief: collapsed one-line summary under the main signal */
-.analyst-card,.slim-card{padding-top:6px;padding-bottom:6px}
+.analyst-card{padding-top:6px;padding-bottom:6px}
 .analyst-summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
 .analyst-title{font-size:17px;font-weight:600}
 .analyst-meta{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px;
@@ -531,9 +531,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     </div>
     <section class="card"><details><summary>歷史回測（滾動式、已扣成本） <span class="hint"></span></summary>
       <div id="backtestRows"><p class="small">載入中…</p></div></details></section>
-    <!-- 新聞綜合分析：收進摺疊最底層，預設收縮不佔版面 -->
-    <section class="card slim-card"><details><summary>新聞綜合分析 <span class="hint"></span></summary>
-      <p class="small">新聞標題與綜合分數僅供參考，不代表因果或買賣訊號。</p><div id="newsRows"><p class="small">新聞載入中…</p></div></details></section>
+    <!-- 新聞數據只給後端分析師參考，前端不顯示新聞綜合分析 -->
   </div>
   </div><!-- /view-daily -->
 
@@ -748,10 +746,9 @@ async function loadWeekly(){
  }catch(e){$("weeklyRows").innerHTML='<tr><td colspan="6">長線資料暫時無法取得</td></tr>'}
 }
 async function loadNews(){
- try{NEWS=await getJSON("news.json");const agg=NEWS.agg||{};
-  $("newsRows").innerHTML=row("隔日綜合分數",num(agg.next_day?.mean,2))+row("一週綜合分數",num(agg.next_week?.mean,2))
-   +(NEWS.headlines||[]).slice(0,10).map(h=>row(h.tag||h.kind||"新聞",h.title)).join("");
- }catch(e){$("newsRows").innerHTML='<p class="small">新聞暫時無法取得。</p>'}
+ // 新聞是分析師的分析參考（後端 analyst workflow 吃 news.json），前端不顯示綜合分析；
+ // 這裡只保留資料供設定頁「複製新聞資料」工具使用。
+ try{NEWS=await getJSON("news.json")}catch(e){NEWS=null}
 }
 
 async function loadAnalyst(){
