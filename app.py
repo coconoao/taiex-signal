@@ -1091,6 +1091,28 @@ class H(SimpleHTTPRequestHandler):
         if not self.authorized():
             return
 
+        if u.path == "/analyst.json":
+            # 分析師簡報由 Actions/分析師 cron 寫入 Supabase site_data；
+            # Render 只在啟動時 restore，故即時讀 Supabase（失敗退回本地檔）。
+            try:
+                if SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY:
+                    headers = {"apikey": SUPABASE_SERVICE_ROLE_KEY, "Accept": "application/json"}
+                    if not SUPABASE_SERVICE_ROLE_KEY.startswith("sb_secret_"):
+                        headers["Authorization"] = "Bearer " + SUPABASE_SERVICE_ROLE_KEY
+                    req = urllib.request.Request(
+                        SUPABASE_URL + "/rest/v1/site_data?select=content,updated_at&key=eq.analyst.json",
+                        headers=headers, method="GET")
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        rows = json.loads(resp.read().decode("utf-8") or "[]")
+                    if rows and isinstance(rows[0].get("content"), str):
+                        return self.send_json(json.loads(rows[0]["content"]))
+            except Exception:
+                pass
+            try:
+                with open(os.path.join(DATA, "analyst.json"), encoding="utf-8") as stream:
+                    return self.send_json(json.load(stream))
+            except Exception:
+                return self.send_json({"error": "分析師簡報尚未發布"}, 404)
         if GOOGLE_ENABLED and u.path == "/api/me":
             return self.send_json({
                 "email": self.current_user.get("email"),

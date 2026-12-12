@@ -451,6 +451,14 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
       </div>
     </section>
 
+
+    <!-- 分析師簡報（analyst.json；證據層+判斷層，缺席明示不假造） -->
+    <section class="card" aria-label="分析師簡報">
+      <p class="section-label">分析師簡報 · 盤前</p>
+      <div id="analystRows"><p class="small">分析師簡報載入中…</p></div>
+      <p class="small">證據層由雲端排程彙整；判斷層由分析師 AI 補裁決與失效條件。可信度低或資料缺失時不給方向。</p>
+    </section>
+
     <!-- 盤中修正（桌機在主訊號右側；手機排在三期卡之後） -->
     <section class="card area-intraday" id="intradayCard" aria-label="盤中修正">
       <p class="section-label">盤中修正 · 每 5 分鐘一版</p>
@@ -722,10 +730,30 @@ async function loadNews(){
    +(NEWS.headlines||[]).slice(0,10).map(h=>row(h.tag||h.kind||"新聞",h.title)).join("");
  }catch(e){$("newsRows").innerHTML='<p class="small">新聞暫時無法取得。</p>'}
 }
+
+async function loadAnalyst(){
+ try{const a=await getJSON("analyst.json");const ev=a.evidence||{},j=a.judgment||{};
+  const light=a.event_light||{};const lamp=light.light==="red"?"🔴 事件紅燈":light.light==="yellow"?"🟡 事件黃燈":light.light==="green"?"🟢 事件綠燈":"事件燈號未知";
+  const cred={low:"低",medium:"中",high:"高"}[a.credibility]||a.credibility||"—";
+  const status={evidence_only:"證據層（判斷層待補）",analyst_judgment:"分析師判斷",unavailable:"資料不足，不給方向"}[a.status]||a.status;
+  $("analystRows").innerHTML=
+   row("方向",a.direction||"—")+row("可信度",cred)+row("狀態",status)
+   +row("事件燈號",lamp+((light.events||[]).length?"："+light.events.map(e=>e.event_date+" "+e.title).join("；"):""))
+   +((ev.bull||[]).length?row("多方證據",ev.bull.map(e=>e.note).join("；")):"")
+   +((ev.bear||[]).length?row("空方證據",ev.bear.map(e=>e.note).join("；")):"")
+   +(j.verdict?row("分析師裁決",j.verdict):"")
+   +(a.debate?row("多空辯論","多方 "+num(a.debate.bull?.score,2)+" vs 空方 "+num(a.debate.bear?.score,2)+" · 衝突比 "+num(a.debate.judge?.conflict_ratio,2)):"")
+   +(a.debate?.rebuttals?row("辯論反駁",[...(a.debate.rebuttals.bull_rebuts_bear||[]),...(a.debate.rebuttals.bear_rebuts_bull||[])].join("；")):"")
+   +(a.debate?.judge?row("裁判整合",(a.debate.judge.direction||"不給方向")+" · 收縮後 "+(a.debate.judge.adjusted_return_pct==null?"—":num(a.debate.judge.adjusted_return_pct,2)+"%")+" · 部位×"+num(a.debate.judge.position_size_mult,2)):"")
+   +(((j.invalidation||a.invalidation||[]).length)?row("失效條件",(j.invalidation||a.invalidation).join("；")):row("失效條件","待判斷層填寫（不假造門檻）"))
+   +((a.credibility_reasons||[]).length?row("可信度說明",a.credibility_reasons.join("；")):"")
+   +row("簡報日期",(a.origin_date||"—")+" · 產出 "+(a.generated_at||"—"));
+ }catch(e){$("analystRows").innerHTML='<p class="small">分析師簡報待串接（analyst.json 尚未發布）。</p>'}
+}
 async function loadAll(){
  try{renderSignals(await getJSON("signals.json"))}
  catch(e){$("asof").textContent="讀不到 signals.json，請重新整理。"}
- loadQuote();loadUS();loadWeekly();loadNews();
+ loadQuote();loadUS();loadWeekly();loadNews();loadAnalyst();
 }
 $("reloadBtn").addEventListener("click",()=>{$("reloadMsg").textContent="更新中…";loadAll().then(()=>$("reloadMsg").textContent="已更新 "+new Date().toLocaleTimeString("zh-TW"))});
 setInterval(()=>{if(!document.hidden)loadQuote()},30000);

@@ -1,0 +1,6 @@
+event_date,event_time_cst,actor,category,title,severity,scheduled,known_at_cst,source,note
+2026-12-10,03:00,Fed,rate_decision,FOMC決議+記者會(含SEP點陣圖) 台灣時間12/10清晨,3,true,2026-01-01,https://www.chicagofed.org/utilities/about-us/federal-reserve-calendars,決議日美東12/9;影響台股12/10盤前
+2026-12-17,16:30,台灣央行,rate_decision,央行Q4理監事聯席會議+記者會,3,true,2025-12-18,https://blog.roboadvisor.com.tw/?p=17298,2026四次:3/19 6/18 9/17 12/17;盤後公布影響12/18
+2027-01-21,14:00,台積電,earnings,台積電Q4法說(預期未確認),3,true,2026-12-01,https://www.cmelitegroup.com/knowledge-hub/tsmc-earnings-date/,未確認日期;確認後更新known_at;盤後14:00影響次日
+2027-01-28,03:00,Fed,rate_decision,FOMC決議 台灣時間1/28清晨,3,true,2026-01-01,https://www.chicagofed.org/utilities/about-us/federal-reserve-calendars,決議日美東1/27
+2027-01-08,13:30,台積電,macro,台積電12月營收公布,2,true,2026-12-01,https://www.cmelitegroup.com/knowledge-hub/tsmc-earnings-date/,盤中13:30公布

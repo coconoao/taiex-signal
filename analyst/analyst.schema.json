@@ -1,0 +1,152 @@
+{
+  "$defs": {
+    "ev": {
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "source",
+        "note"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "credibility": {
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "credibility_reasons": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "direction": {
+      "enum": [
+        "偏多",
+        "偏空",
+        "中性",
+        null
+      ],
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "disclaimer": {
+      "type": "string"
+    },
+    "event_light": {
+      "type": "object"
+    },
+    "evidence": {
+      "properties": {
+        "bear": {
+          "items": {
+            "$ref": "#/$defs/ev"
+          },
+          "type": "array"
+        },
+        "bull": {
+          "items": {
+            "$ref": "#/$defs/ev"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "generated_by": {
+      "type": "string"
+    },
+    "invalidation": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "judgment": {
+      "properties": {
+        "analyst_id": {
+          "type": "string"
+        },
+        "invalidation": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "locked_at": {
+          "type": "string"
+        },
+        "position_note": {
+          "type": "string"
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string"
+        }
+      },
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "model": {
+      "type": "object"
+    },
+    "origin_date": {
+      "format": "date",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "status": {
+      "enum": [
+        "evidence_only",
+        "analyst_judgment",
+        "unavailable"
+      ]
+    },
+    "debate": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "多空辯論+裁判（debate.py 或 LLM 同 schema）"
+    }
+  },
+  "required": [
+    "schema_version",
+    "origin_date",
+    "generated_at",
+    "status",
+    "credibility",
+    "evidence",
+    "event_light"
+  ],
+  "title": "TAIEX Analyst Brief v1",
+  "type": "object"
+}

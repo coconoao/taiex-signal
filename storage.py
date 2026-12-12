@@ -19,11 +19,12 @@ FILES = (
     "news_policy_archive.json", "news_policy_research.json",
     "news_mediacloud_history.jsonl", "news_mediacloud_research.json",
     "news_enhanced_model.json", "multi_market_research.json", "model_improvement_research.json", "strategy_research.json", "multi_horizon_model_research.json",
+    "analyst.json", "analyst_daily.jsonl",
 )
 # These two artifacts are maintained by dedicated research workflows. Exclude
 # them from routine Render saves so stale process-local copies cannot overwrite
 # freshly computed research data in Supabase.
-MANAGED_RESEARCH_FILES = ("news_policy_archive.json", "news_policy_research.json", "news_gdelt_history.jsonl", "news_gdelt_research.json", "news_mediacloud_history.jsonl", "news_mediacloud_research.json", "news_enhanced_model.json", "multi_market_research.json", "model_improvement_research.json", "strategy_research.json", "multi_horizon_model_research.json")
+MANAGED_RESEARCH_FILES = ("analyst.json", "analyst_daily.jsonl", "news_policy_archive.json", "news_policy_research.json", "news_gdelt_history.jsonl", "news_gdelt_research.json", "news_mediacloud_history.jsonl", "news_mediacloud_research.json", "news_enhanced_model.json", "multi_market_research.json", "model_improvement_research.json", "strategy_research.json", "multi_horizon_model_research.json")
 AUTO_SAVE_FILES = tuple(name for name in FILES if name not in MANAGED_RESEARCH_FILES)
 POLICY_ARCHIVE_FILE = "news_policy_archive.json"
 POLICY_RESEARCH_FILE = "news_policy_research.json"
@@ -34,6 +35,7 @@ MULTI_MARKET_RESEARCH_FILE = "multi_market_research.json"
 MODEL_IMPROVEMENT_RESEARCH_FILE = "model_improvement_research.json"
 STRATEGY_RESEARCH_FILE = "strategy_research.json"
 MULTI_HORIZON_MODEL_RESEARCH_FILE = "multi_horizon_model_research.json"
+ANALYST_FILES = ("analyst.json", "analyst_daily.jsonl")
 TABLE = "site_data"
 
 
@@ -265,6 +267,8 @@ if __name__ == "__main__":
         print("Saved model improvement research:", save_data(names=(MODEL_IMPROVEMENT_RESEARCH_FILE,)))
     elif action == "save-strategy-research":
         print("Saved strategy research:", save_data(names=(STRATEGY_RESEARCH_FILE,)))
+    elif action == "save-analyst":
+        print("Saved analyst files:", save_data(names=ANALYST_FILES))
     elif action == "save-multi-horizon-model-research":
         print("Saved multi-horizon model research:", save_data(names=(MULTI_HORIZON_MODEL_RESEARCH_FILE,)))
     else:
