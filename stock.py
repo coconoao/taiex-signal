@@ -165,7 +165,7 @@ def analyze(code):
         "history_sessions": int(len(px)),
         "history_years_requested": HISTORY_YEARS,
         "market_data_source": stock_data.attrs.get("source", "TWSE/TPEx official"),
-        "price_basis": "official_reference_price_chained_adjusted",
+        "price_basis": stock_data.attrs.get("price_basis", "official_reference_price_chained_adjusted"),
         "quote_realtime": bool(intraday_quote.get("realtime")),
         "quote_status": quote_status_text,
         "intraday_quote": intraday_quote,
@@ -173,8 +173,8 @@ def analyze(code):
         "stock_expected": stock_expected,
         "historical_horizons": historical_horizons,
         "long_term_model": long_term,
-        "mom20": round(float(px.iloc[-1] / px.iloc[-21] - 1) * 100, 1),
-        "vol60": round(float(px.pct_change().tail(60).std() * np.sqrt(252)) * 100, 1),
+        "mom20": round(float(px.iloc[-1] / px.iloc[-21] - 1) * 100, 1) if len(px) >= 21 else None,
+        "vol60": round(float(px.pct_change().tail(60).std() * np.sqrt(252)) * 100, 1) if len(px) >= 20 else None,
         "fundamentals": [],
     }
 

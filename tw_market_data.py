@@ -14,6 +14,7 @@ import json
 import threading
 import time
 import urllib.parse
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import pandas as pd
@@ -547,7 +548,53 @@ def _to_adjusted_frame(rows, source: str, code: str | None = None, corporate_act
     return frame
 
 
-def load_stock_history(code: str, exchange_hint: str | None = None, years: int = 10):
+def _load_finmind_history(code: str, years: int = 10):
+    """FinMind TaiwanStockPrice fallback (unadjusted close).
+
+    Official TWSE/TPEx monthly endpoints occasionally return invalid JSON
+    for some months (e.g. 7765 pre-listing months), which previously failed
+    the whole query. FinMind public quota returns equivalent history;
+    unadjusted prices are fallback-only and labelled via frame attrs.
+    """
+    end = dt.date.today()
+    start = end - dt.timedelta(days=365 * max(years, 1) + 30)
+    query = urllib.parse.urlencode({
+        "dataset": "TaiwanStockPrice", "data_id": code,
+        "start_date": start.isoformat(), "end_date": end.isoformat(),
+    })
+    req = urllib.request.Request(
+        "https://api.finmindtrade.com/api/v4/data?" + query,
+        headers={"User-Agent": "taiex-signal/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    rows = payload.get("data") or []
+    if not rows:
+        raise MarketDataError(f"FinMind 查無 {code} 行情", diagnostic_code="finmind_no_data")
+    raw = pd.DataFrame(rows)
+    index = pd.to_datetime(raw["date"]).dt.normalize()
+    close = pd.to_numeric(raw["close"], errors="coerce")
+    frame = pd.DataFrame({
+        "Close": close,
+        "RawClose": close,
+        "Volume": pd.to_numeric(raw.get("Trading_Volume"), errors="coerce"),
+        "Open": pd.to_numeric(raw.get("open"), errors="coerce"),
+        "High": pd.to_numeric(raw.get("max"), errors="coerce"),
+        "Low": pd.to_numeric(raw.get("min"), errors="coerce"),
+    })
+    frame.index = index
+    frame = frame.dropna(subset=["Close"])
+    frame = frame[~frame.index.duplicated(keep="last")].sort_index()
+    frame = frame[frame["Close"] > 0]
+    if frame.empty:
+        raise MarketDataError(f"FinMind {code} 行情為空", diagnostic_code="finmind_no_data")
+    frame.attrs["source"] = "FinMind (unadjusted close, official-source fallback)"
+    frame.attrs["price_basis"] = "finmind_unadjusted_close"
+    return frame
+
+
+
+def _load_stock_history_official(code: str, exchange_hint: str | None = None, years: int = 10):
     code = str(code).strip().upper()
     cache_key = (code, exchange_hint, years)
     now = time.time()
@@ -600,6 +647,31 @@ def load_stock_history(code: str, exchange_hint: str | None = None, years: int =
     return frame
 
 
+
+def load_stock_history(code: str, exchange_hint: str | None = None, years: int = 10):
+    """Official history first; FinMind fallback on failure/short history."""
+    try:
+        return _load_stock_history_official(code, exchange_hint, years=years)
+    except Exception as official_exc:
+        try:
+            frame = _load_finmind_history(str(code).strip().upper(), years=years)
+        except Exception as fallback_exc:
+            raise MarketDataError(
+                f"{code} 官方歷史資料取得失敗（{official_exc}）；"
+                f"FinMind 備援亦失敗（{fallback_exc}）",
+                diagnostic_code="history_fetch_failed:official_and_finmind",
+            ) from fallback_exc
+        if len(frame) < 30:
+            raise MarketDataError(
+                f"{code} 歷史資料不足 30 個交易日（{len(frame)} 日），暫時無法分析",
+                diagnostic_code="insufficient_history",
+            )
+        cache_key = (str(code).strip().upper(), exchange_hint, years)
+        with _CACHE_LOCK:
+            _STOCK_CACHE[cache_key] = (time.time(), frame.copy())
+        return frame
+
+
 def _taiex_month(month: dt.date):
     params = urllib.parse.urlencode({
         "date": month.strftime("%Y%m01"),
@@ -621,7 +693,7 @@ def _taiex_month(month: dt.date):
     return rows
 
 
-def load_taiex_history(years: int = 10):
+def _load_taiex_history_official(years: int = 10):
     global _INDEX_CACHE
     now = time.time()
     with _CACHE_LOCK:
@@ -677,3 +749,25 @@ def load_taiex_history(years: int = 10):
         _INDEX_CACHE[years] = (now, series.copy())
     return series
 
+
+
+def load_taiex_history(years: int = 10):
+    """Official TAIEX history first; FinMind TAIEX fallback on failure."""
+    try:
+        return _load_taiex_history_official(years=years)
+    except Exception as official_exc:
+        try:
+            frame = _load_finmind_history("TAIEX", years=years)
+        except Exception as fallback_exc:
+            raise MarketDataError(
+                f"官方加權指數歷史資料取得失敗（{official_exc}）；"
+                f"FinMind 備援亦失敗（{fallback_exc}）",
+                diagnostic_code="history_fetch_failed:official_and_finmind",
+            ) from fallback_exc
+        series = frame["Close"].rename("TAIEX")
+        if len(series) < 252:
+            raise MarketDataError("加權指數歷史資料不足 252 個交易日",
+                                  diagnostic_code="insufficient_history")
+        with _CACHE_LOCK:
+            _INDEX_CACHE[years] = (time.time(), series.copy())
+        return series
