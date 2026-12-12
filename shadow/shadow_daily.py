@@ -63,26 +63,49 @@ def main():
                          "不回填正式 origins（缺日註記、順延累計）")
     cache = Path(args.cache_dir)
     load = lambda n: pd.read_csv(cache / n, parse_dates=[0]).set_index(pd.read_csv(cache / n, nrows=0).columns[0])
-    panel = build_panel(load("market_history.csv"), load("chips.csv"), load("margin.csv"), load("futures.csv"))
-    # 面板最後一列應為 origin 的前一交易日；不符代表資料未更新/已含當日收盤，
-    # 跳過不產列（避免用舊特徵冒充今日 origin 或盤後產出）。
-    panel_last = panel.index[-1].date()
+    mkt = load("market_history.csv")
+    # panel 列日期 = origin 日 D（base=D-1 收盤、國際 <D、籌碼 D-1 盤後）。
+    # 原始資料盤前只到 D-1，須補 origin 列才不會誤用 D-1 盤前特徵
+    # （2026-12-12 查證：舊版 base 停在 D-2、整組預測落後一交易日）。
+    # TAIEX origin 格填 D-1 收盤作 placeholder 只為讓 cal 含 origin 列；
+    # 特徵只用 base 與 <D 國際/籌碼，target 訓練 purge 排除尾端，不受污染。
+    raw_last = mkt["TAIEX"].dropna().index[-1].date()
     expected_last = previous_trading_day(origin.date())
-    if panel_last != expected_last:
+    if raw_last != expected_last:
         print(json.dumps({"skipped": True, "reason": "panel_date_mismatch",
                           "forecast_origin": origin.strftime("%Y-%m-%d"),
-                          "panel_last_date": panel_last.isoformat(),
+                          "panel_last_date": raw_last.isoformat(),
                           "expected_panel_last_date": expected_last.isoformat(),
                           **cls}, ensure_ascii=False))
         return
+    mkt.loc[origin, "TAIEX"] = float(mkt["TAIEX"].dropna().iloc[-1])
+    mkt = mkt.sort_index()
+    panel = build_panel(mkt, load("chips.csv"), load("margin.csv"), load("futures.csv"))
+    assert panel.index[-1] == origin and panel["base"].iloc[-1] == mkt["TAIEX"].iloc[-2]
     Xf = full_features(panel)
-    # 夜盤：歷史檔 + 即時抓取失敗時缺失 0+indicator（不 ffill）
-    night = pd.read_csv(ROOT / "tx_night_features.csv", parse_dates=["date"]).set_index("date")[NIGHT_COLS] \
-        if (ROOT / "tx_night_features.csv").exists() else pd.DataFrame(columns=NIGHT_COLS)
+    # 夜盤：歷史檔缺 origin 列時即時抓 TAIFEX（蓋章 origin 日、05:00 結束）；
+    # 抓取失敗才用缺失 0+indicator（不 ffill、不假造）。
+    def load_night():
+        return pd.read_csv(ROOT / "tx_night_features.csv", parse_dates=["date"]).set_index("date")[NIGHT_COLS] \
+            if (ROOT / "tx_night_features.csv").exists() else pd.DataFrame(columns=NIGHT_COLS)
+    night = load_night()
+    night_note = "night_file"
+    if origin not in night.index or not float(night.loc[origin, "has_night_session"] or 0):
+        try:
+            sys.path.insert(0, str(ROOT / "data-backup"))
+            from incremental_update import update_night
+            fails, warns = [], []
+            update_night(ROOT, origin.date(), fails, warns)
+            night = load_night()
+            night_note = "night_live_fetch" + (f" fails={fails}" if fails else "")
+        except Exception as e:  # noqa: BLE001
+            night_note = f"night_fetch_error:{type(e).__name__}"
+    if origin not in night.index or not float(night.loc[origin, "has_night_session"] or 0):
+        night_note += ";night_missing_zero_indicator"
     Xd = Xf.join(night.reindex(Xf.index)).fillna({c: 0.0 for c in NIGHT_COLS})
     chip_pen = np.array([16.0 if c.startswith(CHIP_PREFIX) else 1.0 for c in Xf.columns])
     pen_d = np.concatenate([chip_pen, np.ones(len(NIGHT_COLS))])
-    # origin 列 = 面板最後一列（D-1 特徵）；訓練只用標籤成熟列（purge h+EMBARGO）
+    # origin 列 = 面板最後一列（D 盤前特徵）；訓練只用標籤成熟列（purge h+EMBARGO）
     preds = {}
     for h in HORIZONS:
         y = panel[f"target_ret_h{h}"]
@@ -114,7 +137,7 @@ def main():
         "gap_too_large_flag": False,
         **cls,
         "notes": ("actions shadow daily; fugle key present" if os.environ.get("FUGLE_API_KEY")
-                  else "actions shadow daily")
+                  else "actions shadow daily") + f"; {night_note}"
                  + ("; TEST record before start_origin, excluded from origins"
                     if cls["record_status"] == "test" else ""),
     }
