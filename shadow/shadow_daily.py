@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Shadow 每日四組預測產出（盤前、append-only、08:30 CST 前鎖定）。
+"""Shadow 每日五組預測產出（盤前、append-only、08:30 CST 前鎖定）。
 
 A 正式(全特徵 Ridge a25) / B E6(籌碼x16) / C GBDT確認(只記錄) /
-D 夜盤版(B+夜盤4欄x1)。依 shadow/registration.json 凍結規格。
+D 夜盤版(B+夜盤4欄x1，長線)。依 shadow/registration.json 凍結規格。
+E M1 殘差隔日版（shadow/m1-registration.json 凍結，2026-12-15 起算、
+不回填 12/14，此前 E 欄位 null 不計數）：特徵=Xf(22欄)+has_night_session
+（排除三欄夜盤報酬），目標 r=y-beta*tx_night_ret，beta 逐期限僅訓練窗
+has_night=1 列過原點 OLS clip[0,1.5]，E6 籌碼懲罰 x16、Ridge alpha25、
+scaler 只 fit 訓練窗；pred=beta*night_ret(has_night=0 時 0)+ridge 預測。
+A-D 邏輯不因 E 加入而改變。
 資料：--cache-dir 內四 CSV（Supabase GET 快取）+ 夜盤特徵即時抓取。
 不寫 Supabase、不改正式模型。休市日（週末/TWSE 平日休市，見 shadow_record
 TWSE_HOLIDAYS）直接跳過不產列；登記起始日 2026-12-14 前只產 test 列、
@@ -11,7 +17,7 @@ TWSE_HOLIDAYS）直接跳過不產列；登記起始日 2026-12-14 前只產 tes
 """
 from __future__ import annotations
 import argparse, json, os, sys
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 import numpy as np, pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
@@ -28,11 +34,56 @@ CHIP_PREFIX = ("chips:", "margin:", "futures:")
 NIGHT_COLS = ["tx_night_ret", "tx_night_open_gap", "tx_night_intra_ret", "has_night_session"]
 ALPHA = 25.0
 CST = timezone(timedelta(hours=8))
+# E 組 M1 殘差（shadow/m1-registration.json 凍結；改規格視同重新起算）
+E_START_ORIGIN = date(2026, 12, 15)
+MODEL_VERSION_E = "ridge-direct-3session-v3-chips-shrink16+residual-m1-beta-txnight"
+BETA_CLIP = (0.0, 1.5)
+BETA_MIN_NIGHT_ROWS = 50  # 訓練窗 has_night=1 列 <=50 時 beta fallback=1.0（同 dev M1）
 
 def ridge_pred(Xtr, ytr, Xte, penalty):
     sc = StandardScaler().fit(Xtr)
     m = Ridge(alpha=ALPHA).fit(sc.transform(Xtr) / np.sqrt(penalty), ytr)
     return float(m.predict(sc.transform(Xte) / np.sqrt(penalty))[0])
+
+def e_active_for(origin_date) -> bool:
+    """E 組自 E_START_ORIGIN 起算；此前不產 E 預測、不回填、不計數。"""
+    return origin_date >= E_START_ORIGIN
+
+def build_e_features(Xf, Xd):
+    """E 特徵 = Xf(22欄) + has_night_session（排除三欄夜盤報酬）。
+
+    懲罰：籌碼欄（chips:/margin:/futures:）x16、其餘含 has_night_session x1，
+    與 B/D 的 E6 收縮一致。回傳 (Xe, pen_e)。"""
+    Xe = Xf.assign(has_night_session=Xd["has_night_session"].values)
+    pen_e = np.array([16.0 if c.startswith(CHIP_PREFIX) else 1.0 for c in Xe.columns])
+    return Xe, pen_e
+
+def estimate_beta(ytr, night_ret_tr, has_tr) -> float:
+    """beta：僅訓練窗 has_night=1（且有限值）列，y 對 tx_night_ret 過原點 OLS，
+    clip[0,1.5]；可用列 <=50 或分母為 0 時 fallback=1.0（同 dev M1 凍結規格）。"""
+    ytr = np.asarray(ytr, dtype=float)
+    night_ret_tr = np.asarray(night_ret_tr, dtype=float)
+    m = (np.asarray(has_tr, dtype=float) > 0) & np.isfinite(ytr) & np.isfinite(night_ret_tr)
+    denom = float(np.sum(night_ret_tr[m] ** 2))
+    if m.sum() <= BETA_MIN_NIGHT_ROWS or denom <= 0:
+        return 1.0
+    beta = float(np.sum(night_ret_tr[m] * ytr[m]) / denom)
+    return float(np.clip(beta, *BETA_CLIP))
+
+def m1_pred(Xtr, ytr, Xte, penalty, night_ret_tr, has_tr, night_ret_te, has_te):
+    """E 組 M1 單期限預測，回傳 (pred, beta)。
+
+    目標 r = y - beta*tx_night_ret*has_night（has=0 列 beta 項為 0）；
+    Ridge(alpha=25, scaler 只 fit 訓練窗, 籌碼懲罰 x16) 預測 r；
+    pred = beta*night_ret_te（has_te=0 時 0）+ ridge 預測。"""
+    ytr = np.asarray(ytr, dtype=float)
+    night_ret_tr = np.asarray(night_ret_tr, dtype=float)
+    has_tr = (np.asarray(has_tr, dtype=float) > 0).astype(float)
+    beta = estimate_beta(ytr, night_ret_tr, has_tr)
+    resid_tr = ytr - beta * night_ret_tr * has_tr
+    pred_resid = ridge_pred(Xtr, resid_tr, Xte, penalty)
+    beta_term = beta * float(night_ret_te) if float(has_te) > 0 else 0.0
+    return float(beta_term + pred_resid), beta
 
 def gbdt_pred(Xtr, ytr, Xte):
     kw = dict(learning_rate=0.03, max_iter=300, max_leaf_nodes=15, min_samples_leaf=40,
@@ -105,8 +156,15 @@ def main():
     Xd = Xf.join(night.reindex(Xf.index)).fillna({c: 0.0 for c in NIGHT_COLS})
     chip_pen = np.array([16.0 if c.startswith(CHIP_PREFIX) else 1.0 for c in Xf.columns])
     pen_d = np.concatenate([chip_pen, np.ones(len(NIGHT_COLS))])
+    # E 組 M1：特徵 Xf+has_night_session；起始日前不產預測（欄位 null、不計數）
+    Xe, pen_e = build_e_features(Xf, Xd)
+    e_active = e_active_for(origin.date())
+    night_ret_all = Xd["tx_night_ret"].values.astype(float)
+    has_night_all = Xd["has_night_session"].values.astype(float)
     # origin 列 = 面板最後一列（D 盤前特徵）；訓練只用標籤成熟列（purge h+EMBARGO）
     preds = {}
+    preds_e = {f"pred_e_m1_d{h}": None for h in HORIZONS}
+    betas_e = {f"beta_e_m1_d{h}": None for h in HORIZONS}
     for h in HORIZONS:
         y = panel[f"target_ret_h{h}"]
         train_idx = np.flatnonzero(y.notna().values & Xf.notna().all(axis=1).values)
@@ -117,6 +175,15 @@ def main():
         preds[f"pred_b_d{h}"] = ridge_pred(Xtr, ytr, xte, chip_pen)
         preds[f"pred_c_d{h}"] = gbdt_pred(Xtr, ytr, xte)
         preds[f"pred_d_d{h}"] = ridge_pred(Xd.values[train_idx], ytr, Xd.values[[-1]], pen_d)
+        if e_active:
+            # 與 A-D 同 train_idx（標籤成熟 + purge）；beta 逐期限各自估計
+            pred_e, beta_e = m1_pred(
+                Xe.values[train_idx], ytr, Xe.values[[-1]], pen_e,
+                night_ret_all[train_idx], has_night_all[train_idx],
+                night_ret_all[-1], has_night_all[-1])
+            assert np.isfinite(pred_e) and BETA_CLIP[0] <= beta_e <= BETA_CLIP[1]
+            preds_e[f"pred_e_m1_d{h}"] = pred_e
+            betas_e[f"beta_e_m1_d{h}"] = beta_e
     row = {
         "forecast_origin": origin.strftime("%Y-%m-%d"),
         "feature_available_at": now.isoformat(),
@@ -128,9 +195,17 @@ def main():
         "model_version_b": "ridge-direct-3session-v3-chips-shrink16",
         "model_version_c": "histgb-twostage-confirm-only",
         "model_version_d": "ridge-direct-3session-v3-chips-shrink16+txnight-x1",
+        "model_version_e": MODEL_VERSION_E,
         **preds,
+        **preds_e,
+        **betas_e,
         "strong_b_d1": abs(preds["pred_b_d1"]) >= 0.005,
         "strong_d_d1": abs(preds["pred_d_d1"]) >= 0.005,
+        "strong_e_m1_d1": (abs(preds_e["pred_e_m1_d1"]) >= 0.005) if e_active else None,
+        "e_record_status": "formal" if e_active else "pre_start_excluded",
+        "e_counts_as_origin": bool(e_active and cls["counts_as_origin"]),
+        "e_has_night_session": float(has_night_all[-1]),
+        "e_tx_night_ret": float(night_ret_all[-1]),
         "confirm_c": False,
         "rv20": float(panel["rv20"].iloc[-1]),
         "suggested_size_ref": 0.0, "short_discount_flag": preds["pred_b_d1"] < 0,
@@ -139,12 +214,15 @@ def main():
         "notes": ("actions shadow daily; fugle key present" if os.environ.get("FUGLE_API_KEY")
                   else "actions shadow daily") + f"; {night_note}"
                  + ("; TEST record before start_origin, excluded from origins"
-                    if cls["record_status"] == "test" else ""),
+                    if cls["record_status"] == "test" else "")
+                 + ("; E M1 counted from 2026-12-15" if e_active
+                    else "; E M1 pre-start excluded, no backfill"),
     }
     append_prediction(Path(args.record), row)
     print(json.dumps({k: row[k] for k in ("forecast_origin", "record_status",
                       "counts_as_origin", "pred_a_d1", "pred_b_d1",
-                      "pred_c_d1", "pred_d_d1")}, ensure_ascii=False))
+                      "pred_c_d1", "pred_d_d1", "pred_e_m1_d1",
+                      "beta_e_m1_d1", "e_counts_as_origin")}, ensure_ascii=False))
 
 if __name__ == "__main__":
     main()
