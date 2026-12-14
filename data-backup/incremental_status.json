@@ -1,9 +1,9 @@
 {
   "mode": "night",
-  "started_at_cst": "2026-12-12T19:41:57+08:00",
-  "finished_at_cst": "2026-12-12T19:42:00+08:00",
-  "today_cst": "2026-12-12",
-  "result": "ok",
+  "started_at_cst": "2026-12-14T09:06:08+08:00",
+  "finished_at_cst": "2026-12-14T09:06:11+08:00",
+  "today_cst": "2026-12-14",
+  "result": "warn",
   "datasets": {
     "tx_night": {
       "before": {
@@ -20,7 +20,9 @@
       }
     }
   },
-  "warnings": [],
+  "warnings": [
+    "night: origin 2026-12-14 has_night_session=0/missing (holiday eve or TAIFEX not yet published; not fabricated)"
+  ],
   "failures": [],
   "note": "缺值保持缺失不假造；feature_available_at_cst 為保守可用時點，本 log 的 started/finished 為實際抓取存證。"
 }
