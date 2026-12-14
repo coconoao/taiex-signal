@@ -459,7 +459,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     <section class="card area-hero" aria-label="盤前主訊號">
       <div class="hero-inner">
         <div>
-          <p class="section-label">主訊號 · D+1</p>
+          <p class="section-label">主訊號 · D（今天）</p>
           <div class="signal up" id="mainSignal">—</div>
           <p class="reason" id="mainReason"></p>
         </div>
@@ -490,9 +490,9 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
       
     </section>
 
-    <!-- D+1 / D+2 / D+3 -->
+    <!-- D / D+1 / D+2（今天／明天／後天） -->
     <section class="area-horizons" aria-label="三期預測">
-      <p class="small" style="margin:0 2px 8px">大字為<b>逐日增量</b>（D+2 相對 D+1 預期、D+3 相對 D+2 預期）；「累計」才是相對基準收盤的總幅度，不要把累計看成當天漲幅。</p>
+      <p class="small" style="margin:0 2px 8px">大字為<b>逐日增量</b>（D＝今天、D+1＝明天相對 D 預期、D+2＝後天相對 D+1 預期）；「累計」才是相對基準收盤的總幅度，不要把累計看成當天漲幅。</p>
       <div class="horizons-grid" id="horizons"></div>
     </section>
 
@@ -502,7 +502,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
         <summary>Shadow 四組對照 <span class="hint"></span></summary>
         <div style="overflow-x:auto;margin-top:8px">
           <table>
-            <thead><tr><th>組別</th><th>D+1</th><th>模型</th><th>狀態</th></tr></thead>
+            <thead><tr><th>組別</th><th>D（今天）</th><th>模型</th><th>狀態</th></tr></thead>
             <tbody id="shadowBody"></tbody>
           </table>
         </div>
@@ -692,7 +692,7 @@ function renderSignals(s){
  $("freshness").textContent="基準收盤 "+num(f.base_close??s.market?.close,2);
  const label=ret==null?(s.signal||"資料不足"):ret>.05?"偏多":ret<-.05?"偏空":"中性";
  const sig=$("mainSignal");sig.textContent=label+(ret==null?"":" "+pct(ret));sig.className="signal "+cls(ret||0);
- $("mainReason").textContent="D+1 預期收盤 "+num(d1.forecast_close,0)+" 點"+(d1.target_date?"（"+d1.target_date+"）":"")+"（相對基準收盤）；正式模型未切換，shadow 並行驗證中。";
+ $("mainReason").textContent="D（今天）預期收盤 "+num(d1.forecast_close,0)+" 點"+(d1.target_date?"（"+d1.target_date+"）":"")+"（相對基準收盤）；正式模型未切換，shadow 並行驗證中。";
  const lamp=ret==null?["—","weak"]:Math.abs(ret)>=.5?["強訊號","strong"]:Math.abs(ret)>=.2?["中訊號","medium"]:["弱訊號","weak"];
  $("lampText").textContent=lamp[0];$("lampDot").className="lamp "+lamp[1];
  if(typeof s.prob_up==="number"){$("probBar").style.width=Math.min(100,Math.max(0,s.prob_up*100))+"%";$("probText").textContent="上漲機率 "+Math.round(s.prob_up*100)+"%";}
@@ -700,9 +700,9 @@ function renderSignals(s){
  $("horizons").innerHTML=sessions.length?sessions.map((h,i)=>{
   const v=h.validation||h.routed_forecast_validation||{};
   const inc=incPct(sessions,i,f.base_close??s.market?.close);
-  const incLabel=i===0?"逐日增量（相對基準收盤）":`逐日增量（相對 D+${i} 預期）`;
+  const incLabel=i===0?"逐日增量（相對基準收盤）":`逐日增量（相對 ${i-1===0?"D":("D+"+(i-1))} 預期）`;
   const cumLine=i===0?"":`<br>累計（相對基準收盤）${pct(h.predicted_return_pct)}`;
-  return `<article class="horizon"><div><p class="section-label" style="margin:0">D+${h.horizon_sessions||i+1}${h.target_date?" · "+esc(h.target_date):""}</p>
+  return `<article class="horizon"><div><p class="section-label" style="margin:0">${["D（今天）","D+1（明天）","D+2（後天）"][i]||("D+"+i)}${h.target_date?" · "+esc(h.target_date):""}</p>
   <div class="ret ${cls(inc||0)} tnum">${pct(inc)}</div>
   <p class="small" style="text-align:left;margin:0">${incLabel}</p></div>
   <p>預期收盤 ${num(h.forecast_close,0)} 點${cumLine}<br>OOS MAE ${num(v.mae_points,1)} 點（n=${v.oos_samples??"—"}）</p></article>`}).join("")
@@ -714,7 +714,7 @@ function renderSignals(s){
  if(bt.direction_acc!=null)hist.push(["方向準確率",bt.direction_acc]);
  if(bt.hold_win_rate!=null)hist.push(["持有勝率",bt.hold_win_rate]);
  const v1=(d1.validation||d1.routed_forecast_validation||{});
- if(v1.within_0_7_pct_pct!=null)hist.push(["D+1 ±0.7% 命中率",v1.within_0_7_pct_pct]);
+ if(v1.within_0_7_pct_pct!=null)hist.push(["D（今天）±0.7% 命中率",v1.within_0_7_pct_pct]);
  $("history").innerHTML=hist.length?hist.map(r=>`<div class="bar"><span>${esc(r[0])}</span><span class="track"><i style="width:${Math.min(100,Math.max(0,r[1]))}%"></i></span><b>${num(r[1],1)}%</b></div>`).join("")
   +`<p class="small">樣本 ${bt.days??v1.oos_samples??"—"} 日；歷史不保證未來。</p>`:'<p class="small">歷史表現待串接。</p>';
  const layers=s.layers||{};
@@ -734,7 +734,7 @@ function renderIntraday(q){
  const f=SIGNALS?.forecast||{},sessions=f.sessions||[],d1=sessions[0]||{};
  const price=q?.last,remain=(price&&d1.forecast_close)?(d1.forecast_close/price-1)*100:null;
  $("intradayRows").innerHTML=row("目前指數／行情",price?num(price,2):"載入中…")
-  +row("剩餘預測空間（至 D+1 預期）",remain==null?"待串接":pct(remain),cls(remain||0))
+  +row("剩餘預測空間（至 D 今天預期）",remain==null?"待串接":pct(remain),cls(remain||0))
   +row("同向機率","待串接（盤中修正模組未上線）")
   +row("預期收盤",d1.forecast_close?num(d1.forecast_close,0)+" 點":"—")
   +row("失效條件","待串接（門檻未回測，不顯示假條件）")
