@@ -207,7 +207,17 @@ def update_night(root: Path, today: dt.date, failures: list, warnings: list) -> 
         return {"rows": None, "max_date": None, "new_dates": []}
     raw = pd.concat(frames, ignore_index=True).drop_duplicates(
         subset=["date", "contract", "contract_month", "session"], keep="last")
-    feats = g.build_features(raw)
+    # 盤前 origin 日 D 的一般盤列尚不存在，build_features 預設以一般盤日期
+    # 為日曆會把 D 的夜盤列整列丟掉（2026-12-14 實證：raw 有 12-14 夜盤、
+    # 無 12-14 一般盤，夜盤列缺席）。把「晚於最後一般盤日、且不晚於今日」
+    # 的夜盤日期併入日曆，只補 pending origin，歷史口徑不變。
+    reg_dates = sorted(raw.loc[raw["session"] == "regular", "date"].unique())
+    night_dates = sorted(raw.loc[raw["session"] == "night", "date"].unique())
+    cal = list(reg_dates)
+    if reg_dates:
+        cal += [d for d in night_dates
+                if reg_dates[-1] < d <= pd.Timestamp(today)]
+    feats = g.build_features(raw, calendar_dates=pd.DatetimeIndex(cal))
     out = root / "tx_night_features.csv"
     old = pd.read_csv(out, dtype={"date": str}).set_index("date")
     before_max = old.index.max()
