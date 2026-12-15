@@ -1,23 +1,23 @@
 {
   "dataset": "twse_breadth",
-  "generated_at": "2026-12-12T17:46:11+08:00",
+  "generated_at": "2026-12-15T19:20:14+08:00",
   "run": {
-    "started_at": "2026-12-12T17:46:05+08:00",
+    "started_at": "2026-12-15T19:20:12+08:00",
     "requested_range": [
       "2018-01-01",
-      "2026-12-12"
+      "2026-12-15"
     ],
     "requests_made": 5,
-    "cache_hits": 2279,
+    "cache_hits": 2281,
     "delay_seconds": 0.35,
     "failures": []
   },
-  "rows": 2176,
+  "rows": 2178,
   "date_range": [
     "2018-01-02",
-    "2026-12-11"
+    "2026-12-15"
   ],
-  "trading_days_in_range_fmtqik": 2176,
+  "trading_days_in_range_fmtqik": 2178,
   "coverage_vs_fmtqik_trading_days": 1.0,
   "missing_dates": [],
   "null_counts": {
@@ -53,7 +53,7 @@
     "limit_exceeds_adv_dec_days": 0,
     "stock_universe_first_last_min_max": [
       906,
-      1085,
+      1086,
       906,
       1088
     ],

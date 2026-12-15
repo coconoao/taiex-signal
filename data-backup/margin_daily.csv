@@ -3403,3 +3403,4 @@ date,margin_bal,margin_units,short_units,feature_available_at_cst,fetched_at,sou
 2026-12-09,429200307000.0,8506405.0,187298.0,,,
 2026-12-10,433403430000.0,8530749.0,198538.0,,,
 2026-12-11,423824097000.0,8497390.0,203135.0,,,
+2026-12-14,419654018000.0,8468589.0,215368.0,2026-12-14 21:30:00,2026-12-15T19:20:11+08:00,https://www.twse.com.tw/exchangeReport/MI_MARGN?response=json&date=20261214&selectType=MS
