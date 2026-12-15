@@ -40,6 +40,25 @@ MODEL_VERSION_E = "ridge-direct-3session-v3-chips-shrink16+residual-m1-beta-txni
 BETA_CLIP = (0.0, 1.5)
 BETA_MIN_NIGHT_ROWS = 50  # 訓練窗 has_night=1 列 <=50 時 beta fallback=1.0（同 dev M1）
 
+def origin_nan_report(Xf, sources):
+    """origin 列（最後一列）特徵 NaN 檢查。
+
+    chips/futures 在 build_panel 無 ffill：Supabase cache 若缺 D-1 盤後列
+    （或該列值為空），origin 列籌碼/期貨特徵即 NaN，Ridge predict 會以
+    sklearn「Input X contains NaN」崩潰（2026-12-15 首跑實證）。凍結規格
+    不允許 ffill 假造 D-1 籌碼，故產預測前先檢查：有 NaN 就回報缺欄與
+    各來源最後非空日期並跳過（缺日註記、不回填），不崩潰、不產假列。
+    sources: {名稱: DataFrame}，回傳 None（無 NaN）或診斷 dict。"""
+    last = Xf.iloc[-1]
+    nan_cols = [str(c) for c in Xf.columns if not np.isfinite(last[c])]
+    if not nan_cols:
+        return None
+    last_dates = {}
+    for name, df in sources.items():
+        nn = df.dropna(how="all")
+        last_dates[name] = nn.index[-1].strftime("%Y-%m-%d") if len(nn) else None
+    return {"nan_features": nan_cols, "source_last_dates": last_dates}
+
 def ridge_pred(Xtr, ytr, Xte, penalty):
     sc = StandardScaler().fit(Xtr)
     m = Ridge(alpha=ALPHA).fit(sc.transform(Xtr) / np.sqrt(penalty), ytr)
@@ -131,9 +150,18 @@ def main():
         return
     mkt.loc[origin, "TAIEX"] = float(mkt["TAIEX"].dropna().iloc[-1])
     mkt = mkt.sort_index()
-    panel = build_panel(mkt, load("chips.csv"), load("margin.csv"), load("futures.csv"))
+    chips, margin, futures = load("chips.csv"), load("margin.csv"), load("futures.csv")
+    panel = build_panel(mkt, chips, margin, futures)
     assert panel.index[-1] == origin and panel["base"].iloc[-1] == mkt["TAIEX"].iloc[-2]
     Xf = full_features(panel)
+    nan_report = origin_nan_report(Xf, {"market_history": mkt, "chips": chips,
+                                        "margin": margin, "futures": futures})
+    if nan_report is not None:
+        print(json.dumps({"skipped": True, "reason": "origin_feature_nan",
+                          "forecast_origin": origin.strftime("%Y-%m-%d"),
+                          "expected_source_last_date": expected_last.isoformat(),
+                          **nan_report, **cls}, ensure_ascii=False))
+        return
     # 夜盤：歷史檔缺 origin 列時即時抓 TAIFEX（蓋章 origin 日、05:00 結束）；
     # 抓取失敗才用缺失 0+indicator（不 ffill、不假造）。
     def load_night():
@@ -218,6 +246,7 @@ def main():
                  + ("; E M1 counted from 2026-12-15" if e_active
                     else "; E M1 pre-start excluded, no backfill"),
     }
+    assert all(np.isfinite(v) for v in preds.values()), preds
     append_prediction(Path(args.record), row)
     print(json.dumps({k: row[k] for k in ("forecast_origin", "record_status",
                       "counts_as_origin", "pred_a_d1", "pred_b_d1",
