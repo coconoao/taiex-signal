@@ -1,5 +1,5 @@
 {
-  "generated_at_cst": "2026-12-15 20:12:57",
+  "generated_at_cst": "2026-12-16 14:57:47",
   "output": "/home/runner/work/taiex-signal/taiex-signal/data-backup/taifex_basis_oi.csv",
   "rows": 2424,
   "date_range": [
@@ -264,7 +264,7 @@
     "tx_close/settle/oi": "TAIFEX futDataDown TX 一般時段，近月=到期月>=當月之最近月；tx_oi_total=全月契約 OI 合計",
     "taiex_close/turnover": "TWSE FMTQIK 月檔（官方發行量加權股價指數收盤、成交金額）；非 Yahoo",
     "txo_oi/pc_ratio": "TAIFEX pcRatioDown 彙總（未抓 optDataDown 逐履約價，約3MB/5日）",
-    "fut/opt 法人淨OI": "TAIFEX fut/optContractsDateDown（僅近3年，起日>=2023-12-15，實測限制）為主，FinMind 法人部位補早期；重疊核對見 crosscheck",
+    "fut/opt 法人淨OI": "TAIFEX fut/optContractsDateDown（僅近3年，起日>=2023-12-16，實測限制）為主，FinMind 法人部位補早期；重疊核對見 crosscheck",
     "margin": "沿用 /home/runner/work/taiex-signal/taiex-signal/data-backup/margin_daily.csv（FinMind TaiwanStockTotalMarginPurchaseShortSale，2013-01-02~2026-12-14，3405 列）；TWSE MI_MARGN 逐日端點可查證當期值（如 2026-12-11 融資金額 423,824,097 仟元與 margin.csv 一致），未逐日重抓歷史。"
   },
   "crosscheck_taifex_vs_finmind_foreign_net_oi": {
@@ -281,7 +281,7 @@
   },
   "unavailable": {
     "margin_maintenance_ratio_official": "不可得（歷史序列）：TWSE 未以穩定官方序列公布整體融資維持率供回補，歷來僅市場動盪時偶發新聞稿揭露單點；2026-09 起臺股儀表板有當期全市場擔保維持率，但無經查證之歷史回補端點。不用媒體/民間彙整數字回填。替代 proxy：margin_bal_chg5、margin_liq_press_raw（下跌去槓桿強度）、margin_bal_dev60、margin_to_turnover20（融資餘額/20日均成交金額，槓桿水位相對流動性；上市總市值無穩定官方日序列端點經查證，故不用 margin/市值比）、short_to_margin_units。",
-    "foreign_net_oi_before_cutoff_taifex": "TAIFEX 法人端點僅近 3 年（>=2023-12-15）；更早以 FinMind 補（其法人部位自 2018-06-05 起，2017 年查詢回空），source 欄標記；2017-01-03~2018-06-04 外資期貨/選擇權淨OI兩來源皆不可得、留空不回填。選擇權淨OI口徑=買權淨-賣權淨（方向性）。",
+    "foreign_net_oi_before_cutoff_taifex": "TAIFEX 法人端點僅近 3 年（>=2023-12-16）；更早以 FinMind 補（其法人部位自 2018-06-05 起，2017 年查詢回空），source 欄標記；2017-01-03~2018-06-04 外資期貨/選擇權淨OI兩來源皆不可得、留空不回填。選擇權淨OI口徑=買權淨-賣權淨（方向性）。",
     "txo_strike_level_oi": "未建（optDataDown 逐履約價量大）；彙總 call/put OI 與 PC ratio 已建。"
   },
   "raw_cache": {
