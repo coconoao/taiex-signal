@@ -1,23 +1,23 @@
 {
   "dataset": "twse_breadth",
-  "generated_at": "2026-12-16T14:56:59+08:00",
+  "generated_at": "2026-12-16T15:27:11+08:00",
   "run": {
-    "started_at": "2026-12-16T14:56:56+08:00",
+    "started_at": "2026-12-16T15:27:07+08:00",
     "requested_range": [
       "2018-01-01",
       "2026-12-16"
     ],
     "requests_made": 5,
-    "cache_hits": 2281,
+    "cache_hits": 2282,
     "delay_seconds": 0.35,
     "failures": []
   },
-  "rows": 2178,
+  "rows": 2179,
   "date_range": [
     "2018-01-02",
-    "2026-12-15"
+    "2026-12-16"
   ],
-  "trading_days_in_range_fmtqik": 2178,
+  "trading_days_in_range_fmtqik": 2179,
   "coverage_vs_fmtqik_trading_days": 1.0,
   "missing_dates": [],
   "null_counts": {
