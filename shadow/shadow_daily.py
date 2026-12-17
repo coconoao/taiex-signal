@@ -59,6 +59,16 @@ def origin_nan_report(Xf, sources):
         last_dates[name] = nn.index[-1].strftime("%Y-%m-%d") if len(nn) else None
     return {"nan_features": nan_cols, "source_last_dates": last_dates}
 
+def formal_lock_time_ok(now, origin_date) -> bool:
+    """時間窗防護（2026-12-17 藍定版）：台北 05:00 前不鎖 formal 列。
+
+    2026-12-16 排程延遲跨午夜、01:04 就鎖列，夜盤未收完（05:00 結束）
+    致 D/E 夜盤特徵零填。origin 為當日時，05:00 前一律拒絕產列
+    （不產 test 列冒充、不回填），等排程/備援在 05:00 後重跑。"""
+    if origin_date != now.date():
+        return True
+    return (now.hour, now.minute, now.second) >= (5, 0, 0)
+
 def ridge_pred(Xtr, ytr, Xte, penalty):
     sc = StandardScaler().fit(Xtr)
     m = Ridge(alpha=ALPHA).fit(sc.transform(Xtr) / np.sqrt(penalty), ytr)
@@ -125,6 +135,11 @@ def main():
         print(json.dumps({"skipped": True, "reason": "non_trading_day",
                           "forecast_origin": origin.strftime("%Y-%m-%d"),
                           **cls}, ensure_ascii=False))
+        return
+    if cls["counts_as_origin"] and not formal_lock_time_ok(now, origin.date()):
+        print(json.dumps({"skipped": True, "reason": "before_0500_formal_lock_guard",
+                          "forecast_origin": origin.strftime("%Y-%m-%d"),
+                          "now_cst": now.isoformat(), **cls}, ensure_ascii=False))
         return
     if origin.date() > now.date():
         raise SystemExit(f"origin {origin.date()} 為未來日期，拒絕產出")
