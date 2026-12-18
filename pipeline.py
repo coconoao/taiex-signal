@@ -11,6 +11,7 @@ import numpy as np, pandas as pd
 FAST_STARTUP = "--skip-backfill" in sys.argv
 from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.preprocessing import StandardScaler
+from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 from sklearn.pipeline import make_pipeline
 from regime_router import build_regime_router_forecasts
 from forecast_monitor import (
@@ -27,7 +28,70 @@ BUY, SELL, COST = 0.55, 0.45, 0.002          # 買進/賣出門檻、單次換�
 
 
 FORECAST_ERROR_TOLERANCE = 0.007  # 預測點位誤差容許值：±0.7%
-_TWSE_CLOSED_DATES_CACHE = {}
+
+# E6 candidate (2026-12-12): direct-horizon Ridge keeps all 22 features but
+# shrinks the chips/margin/futures group. Scaling those standardized columns
+# by 1/4 before Ridge(alpha=25) is exactly equivalent to multiplying their
+# ridge penalty by 16 (coef_eff = coef/4, penalty alpha*(4*coef_eff)^2).
+# Dev-period evidence: +1.07% avg MAE vs full-feature baseline; the E1
+# price-only variant was rejected by the (now consumed) holdout, so the
+# chips group is retained at reduced weight rather than deleted.
+DIRECT_RIDGE_MODEL_VERSION = "ridge-direct-3session-v3-chips-shrink16"
+DIRECT_RIDGE_SHRUNK_PREFIXES = ("籌碼:", "信用:", "期貨:")
+DIRECT_RIDGE_SHRINK_SCALE = 0.25  # penalty multiplier = 1/scale^2 = 16
+
+
+class ChipsGroupShrinkage(BaseEstimator, TransformerMixin):
+    """Scale chips/margin/futures columns by `scale` (by column name)."""
+
+    def __init__(self, scale=DIRECT_RIDGE_SHRINK_SCALE,
+                 prefixes=DIRECT_RIDGE_SHRUNK_PREFIXES):
+        self.scale = scale
+        self.prefixes = prefixes
+
+    def fit(self, X, y=None):
+        columns = list(getattr(X, "columns", range(np.asarray(X).shape[1])))
+        self.feature_names_in_ = np.asarray(columns, dtype=object)
+        self.shrunk_mask_ = np.array(
+            [isinstance(c, str) and c.startswith(tuple(self.prefixes))
+             for c in columns])
+        self.n_features_in_ = len(columns)
+        return self
+
+    def transform(self, X):
+        Z = np.asarray(X, dtype=float).copy()
+        Z[:, self.shrunk_mask_] *= self.scale
+        return Z
+
+
+class DirectRidgeEstimator(BaseEstimator, RegressorMixin):
+    """StandardScaler -> chips-group shrinkage -> Ridge(alpha=25).
+
+    A plain sklearn Pipeline would drop column names after StandardScaler,
+    so the shrinkage mask is resolved here from the DataFrame columns.
+    """
+
+    def __init__(self, alpha=25.0, scale=DIRECT_RIDGE_SHRINK_SCALE,
+                 prefixes=DIRECT_RIDGE_SHRUNK_PREFIXES):
+        self.alpha = alpha
+        self.scale = scale
+        self.prefixes = prefixes
+
+    def fit(self, X, y):
+        self.shrinkage_ = ChipsGroupShrinkage(self.scale, self.prefixes).fit(X)
+        self.scaler_ = StandardScaler().fit(X)
+        self.ridge_ = Ridge(alpha=self.alpha).fit(
+            self.shrinkage_.transform(self.scaler_.transform(X)), y)
+        self.n_features_in_ = self.shrinkage_.n_features_in_
+        return self
+
+    def predict(self, X):
+        return self.ridge_.predict(
+            self.shrinkage_.transform(self.scaler_.transform(X)))
+
+
+def direct_ridge_estimator():
+    return DirectRidgeEstimator()
 
 
 def _parse_twse_calendar_date(value):
@@ -1171,7 +1235,7 @@ def three_day_point_forecast(df, chips, margin, futures=None):
             test_idx = train_idx[i:i + 20]
             if len(fit_idx) < 80 or not len(test_idx):
                 continue
-            estimator = make_pipeline(StandardScaler(), Ridge(alpha=25.0))
+            estimator = direct_ridge_estimator()
             estimator.fit(Xh.loc[fit_idx], fwd.loc[fit_idx].astype(float))
             predicted_returns = estimator.predict(Xh.loc[test_idx])
             base_points = close.reindex(test_idx).to_numpy(dtype=float)
@@ -1203,14 +1267,14 @@ def three_day_point_forecast(df, chips, margin, futures=None):
                     "absolute_error_pct": round(relative_error * 100, 5),
                     "within_0_7_pct": bool(relative_error <= FORECAST_ERROR_TOLERANCE),
                     "model": "Ridge direct-horizon",
-                    "model_version": "ridge-direct-3session-v2",
+                    "model_version": DIRECT_RIDGE_MODEL_VERSION,
                     "evaluation": "purged_expanding_window_oos",
                 })
             oos_pred.extend(predicted_points[mask].tolist())
             oos_actual.extend(actual_points[mask].tolist())
             oos_base.extend(base_points[mask].tolist())
 
-        final_model = make_pipeline(StandardScaler(), Ridge(alpha=25.0))
+        final_model = direct_ridge_estimator()
         final_model.fit(Xh.loc[train_idx], fwd.loc[train_idx].astype(float))
         predicted_return = float(final_model.predict(Xh.loc[[latest]])[0])
         base_close = float(close.loc[latest])
@@ -1297,7 +1361,7 @@ def three_day_point_forecast(df, chips, margin, futures=None):
                                          if x.get("trading_calendar_source")), "unknown"),
         "forecast_error_tolerance_pct": FORECAST_ERROR_TOLERANCE * 100,
         "method": "direct_horizon_ridge",
-        "model_version": "ridge-direct-3session-v2",
+        "model_version": DIRECT_RIDGE_MODEL_VERSION,
         "status": "research" if any(x.get("status") == "research" for x in sessions) else "insufficient",
         "sessions": sessions,
         "note": "每個預測以最近完整收盤資料為基準，D+1/D+2/D+3 對應下一個台股交易日的明確日期；命中率採預測點位相對誤差 ±0.7% 判定。歷史樣本外結果不代表未來保證。",

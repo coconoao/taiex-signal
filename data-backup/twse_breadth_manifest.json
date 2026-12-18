@@ -1,0 +1,125 @@
+{
+  "dataset": "twse_breadth",
+  "generated_at": "2026-12-19T02:44:52+08:00",
+  "run": {
+    "started_at": "2026-12-19T02:44:47+08:00",
+    "requested_range": [
+      "2018-01-01",
+      "2026-12-19"
+    ],
+    "requests_made": 5,
+    "cache_hits": 2284,
+    "delay_seconds": 0.35,
+    "failures": []
+  },
+  "rows": 2181,
+  "date_range": [
+    "2018-01-02",
+    "2026-12-18"
+  ],
+  "trading_days_in_range_fmtqik": 2181,
+  "coverage_vs_fmtqik_trading_days": 1.0,
+  "missing_dates": [],
+  "null_counts": {
+    "date": 0,
+    "trade_value": 0,
+    "trade_volume": 0,
+    "transactions": 0,
+    "stock_trade_value": 0,
+    "stock_trade_volume": 0,
+    "stock_transactions": 0,
+    "taiex_close": 0,
+    "taiex_change": 0,
+    "advancers": 0,
+    "decliners": 0,
+    "unchanged": 0,
+    "limit_up": 0,
+    "limit_down": 0,
+    "no_trade": 0,
+    "no_comparison": 0,
+    "mkt_advancers": 0,
+    "mkt_decliners": 0,
+    "mkt_unchanged": 0,
+    "mkt_limit_up": 0,
+    "mkt_limit_down": 0,
+    "mkt_no_trade": 0,
+    "mkt_no_comparison": 0,
+    "feature_available_at_cst": 0,
+    "source_url": 0,
+    "fetched_at": 0
+  },
+  "validation": {
+    "duplicate_dates": 0,
+    "limit_exceeds_adv_dec_days": 0,
+    "stock_universe_first_last_min_max": [
+      906,
+      1091,
+      906,
+      1091
+    ],
+    "note": "股票宇宙 = 漲+跌+平+未成交+無比價，應隨上市家數緩升（2018 約 906 -> 2026 約 1,085）；跳變表示口徑變更需查 raw。"
+  },
+  "cross_check": {
+    "fmtqik_trade_value_vs_mi_index_total_mismatch_days": 0,
+    "note": "FMTQIK 成交金額應等於 MI_INDEX 大盤統計「總計(1~15)」成交金額；不一致天數應為 0，非 0 表示官方口徑/修正差異，需人工看 raw 快取。"
+  },
+  "sources": [
+    {
+      "name": "TWSE FMTQIK 市場成交資訊（官方，免金鑰）",
+      "url_template": "https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date={YYYYMM}01",
+      "granularity": "一次回一整月每個交易日",
+      "provides": "trade_value/trade_volume/transactions/taiex_close/taiex_change + 交易日清單"
+    },
+    {
+      "name": "TWSE MI_INDEX type=MS 大盤統計資訊（官方，免金鑰）",
+      "url_template": "https://www.twse.com.tw/exchangeReport/MI_INDEX?response=json&date={YYYYMMDD}&type=MS",
+      "granularity": "逐日，約 1.7KB/日",
+      "provides": "漲跌證券數合計（股票欄與整體市場欄）、證券合計成交量值"
+    }
+  ],
+  "endpoint_availability_2026_12_12": {
+    "FMTQIK": "可用；2018-01 與 2026-12 格式一致（民國年日期、千分位字串）",
+    "MI_INDEX_type_MS": "可用；2015/2018/2020/2026 抽測格式一致；非交易日回 stat=很抱歉，沒有符合條件的資料",
+    "MI_INDEX_type_ALL": "可用但 5.6MB/日（含 4 萬檔權證個股行情），本任務不用",
+    "rate_limit": "單執行緒 + 請求間隔（預設 0.35s，本次回補用 0.15s 加上約 0.8s 延遲、約 1 req/s）實跑未被擋；遇 429 腳本立即停止、靠快取續跑"
+  },
+  "field_definitions": {
+    "date": "交易日（Asia/Taipei）",
+    "trade_value": "全市場成交金額（元，FMTQIK；含大盤/零股/盤後定價/鉅額，不含拍賣標購；外幣成交值以當日 15:30 匯率換算）",
+    "trade_volume": "全市場成交股數（股，FMTQIK；含 ETF/權證股數，量能特徵優先用 trade_value 或 stock_trade_value）",
+    "transactions": "全市場成交筆數（FMTQIK）",
+    "stock_trade_value/volume/transactions": "MI_INDEX 證券合計(1+6+14+15)：一般股票+變更交易+創新板，不含 ETF/權證/TDR",
+    "taiex_close/taiex_change": "發行量加權股價指數收盤與漲跌點數（FMTQIK，交叉核對用）",
+    "advancers/decliners/unchanged": "上漲/下跌/持平家數，MI_INDEX 漲跌證券數合計之「股票」欄（不含 ETF/權證）",
+    "limit_up/limit_down": "漲停/跌停家數（股票欄括號內數字，為 advancers/decliners 的子集）",
+    "no_trade/no_comparison": "未成交/無比價家數（股票欄；無比價多為新上市/恢復交易等無前收盤基準者）",
+    "mkt_*": "同上但為「整體市場」欄（含權證/ETF），僅供對照，勿直接當廣度特徵",
+    "feature_available_at_cst": "保守可用時點：交易日當日 15:30 CST（見 anti_leakage）",
+    "source_url": "該列 MI_INDEX 原始請求 URL（量能欄來自同日所屬月 FMTQIK）",
+    "fetched_at": "實際抓取時間（快取命中時為快取檔 mtime）；歷史回補時間，非當年公布時間"
+  },
+  "anti_leakage": {
+    "feature_available_at_basis": "盤後統計；FMTQIK 註明外幣成交值以當日下午 3:30 公告匯率換算後加入成交金額，故整列保守取當日 15:30 CST，晚於當日盤前預測時點 08:30，date=t 的列不可用於 t 日盤前預測。",
+    "model_use_rule": "歷史回補無法存證當年實際上線時間，模型使用時強制額外 lag 1 個交易日：origin D 盤前只能用 date <= D-2（交易日）的列。待即時管線逐日以 fetched_at 存證公布時點後，才可評估放寬為 D-1，並須以 +1 日 lag 版做敏感度對照。",
+    "holdout": "本資料集為原始市場統計，未用已消耗 holdout 做任何選擇；使用端仍須遵守 holdout 排除規則。"
+  },
+  "new_high_low_assessment": {
+    "status": "未建（不假造）；以下為方法評估",
+    "method": "逐日抓 MI_INDEX type=ALLBUT0999（每日收盤行情，約 250KB/日、約 1,400 檔）或 STOCK_DAY_ALL，逐檔以還原權息收盤價算 60 日/52 週新高新低與站上 MA20/60 比例。",
+    "point_in_time_universe": "逐日快照本身即 PIT 上市清單：當日檔案含當日所有上市證券（含日後下市者），以快照為準即無 survivorship 洩漏；嚴禁以今日存活清單回算歷史。須先定義股票宇宙（排除 ETF/ETN/TDR/受益證券/特別股等，以證券代號與名稱規則或 TWSE 上市清單分類欄位判定，並記錄口徑變更點）。",
+    "adjusted_price_problem": "ALLBUT0999 為未還原價，除權息日會假性跌破均線/新低；須以 TWSE 除權除息計算結果表（TWT49U）或還原權息股價資料建還原價序列後再算新高/均線，否則新高家數在除息季系統性低估。",
+    "cost_estimate": "以 2018-2026 約 2,180 交易日計：約 2,180 次請求（同本腳本限速約 30 分鐘）、原始快取約 550MB、解析後個股日列約 300 萬列；計算本身 trivial，主要成本在請求、儲存與還原價建置。建議另開 fetch_twse_stock_day.py 分段回補並先驗證還原價口徑，再產出 nh_nl/pct_above_ma 欄位併入本表。"
+  },
+  "backup_source_suggestions": [
+    "TWSE OpenAPI（openapi.twse.com.tw）：/v1/exchangeReport/FMTQIK、/v1/exchangeReport/MI_INDEX 等，欄位口徑需逐一核對後才可替代",
+    "TPEx 上櫃資料為另一市場，不可混入上市廣度；若要全台股廣度須另建 tpex_breadth 並明示合併口徑",
+    "FinMind TaiwanStockTotalReturnIndex/TaiwanStockPrice 等第三方彙整可作交叉核對，不作主來源（口徑與修訂政策不透明）",
+    "本機 raw/twse_breadth/ 快取即第一層備援：官方端點改版/下線時可由快取重建 CSV（重跑本腳本、全 cache hit）"
+  ],
+  "resume_command": "python3 fetch_twse_breadth.py --start 2018-01-01  # 增量：已快取不重抓；--refresh-recent-days 5 吸收官方修正",
+  "limitations": [
+    "漲跌家數口徑隨上市家數成長而擴大，特徵化時應正規化為比例/淨廣度比，勿用原始家數水準跨年比較",
+    "創新板（2021 起）計入證券合計與股票家數，2021 前後口徑微變（家數影響小）",
+    "fetched_at 為回補抓取時間，不證明歷史公布時點（見 anti_leakage 的 lag 規則）"
+  ]
+}
