@@ -1,0 +1,78 @@
+name: Analyst scoring daily (L4, 70% nominal + circuit breakers)
+
+# L4 登記：藍 2026-12-19 批准，2026-12-21 起生效；部署未批。
+# 分析師區間明示「70% 區間」；連 5 筆區間未中或方向連錯 5 筆自動降級，
+# 其餘熔斷照登記文件；2026-12-15~18 舊 4 筆不回套。
+#
+# ⚠ 本檔暫存 workflows-pending/：GitHub App 無 workflows 權限（2026-12-19
+# push .github/workflows 回 403）。藍批准部署時須由藍在 GitHub 網頁版把
+# 本檔內容加到 main 的 .github/workflows/ 同名路徑。
+# ⚠ 觸發方式：同 intraday-invalidation-shadow.yml——schedule 只認 main
+# 上的 workflow，本檔在研究分支期間不會自動跑。在藍批准加到 main 之前，
+# 由本地 Muse cron 每交易日收盤後跑同一支計分器
+# （analyst/analyst_scoring_automation_2026_12_19.py --fugle-helper ...），
+# ledger 由 shadow/sync_l1l4_records.py 同步回研究分支。
+# 本檔加到 main 後：每交易日 14:05 Asia/Taipei 觸發，checkout 研究分支，
+# 以 Fugle 收盤 quote 補當日 actual、計分、append ledger 並 commit 回
+# 研究分支。分析師紀錄 analyst/records/analyst_daily.jsonl 由本地簡報
+# cron 產出並同步進研究分支；缺當日紀錄時該日列 pending，不假造。
+on:
+  schedule:
+    # 14:05 Asia/Taipei = 06:05 UTC，週一至五
+    - cron: "5 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: analyst-scoring-daily
+  cancel-in-progress: false
+
+jobs:
+  score:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feat/chips-shrinkage-direct-ridge
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch Fugle IX0001 close quote
+        env:
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          req = urllib.request.Request(
+              "https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/IX0001",
+              headers={"Accept": "application/json",
+                       "X-API-KEY": os.environ["FUGLE_API_KEY"]})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              quote = json.loads(r.read().decode("utf-8"))
+          open("/tmp/ix0001-quote.json", "w").write(json.dumps(quote))
+          print("quote date", quote.get("date"), "isClose", quote.get("isClose"))
+          PY
+      - name: Score analyst briefs + circuit breakers (append-only ledger)
+        run: |
+          python analyst/analyst_scoring_automation_2026_12_19.py \
+            --quote-json /tmp/ix0001-quote.json \
+            --ledger analyst/records/analyst_scoring_ledger.jsonl \
+            --json-out /tmp/analyst-score.json --md-out /tmp/analyst-score.md
+      - name: Commit ledger (research branch only, append-only)
+        run: |
+          git config user.name "shadow-bot"
+          git config user.email "shadow-bot@users.noreply.github.com"
+          git add analyst/records/analyst_scoring_ledger.jsonl
+          git diff --cached --quiet && echo "no new ledger rows" || \
+            git commit -m "data(l4): analyst scoring ledger (append-only)" && git push
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: analyst-score
+          path: |
+            /tmp/analyst-score.json
+            /tmp/analyst-score.md
+          if-no-files-found: ignore

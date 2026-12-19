@@ -1,0 +1,57 @@
+name: Intraday invalidation shadow (L1, record-only)
+
+# L1 登記：藍 2026-12-19 批准，2026-12-21 起生效；部署未批。
+# 盤中每 5 分鐘只記錄五組失效判定，不否決盤前訊號、不上畫面。
+#
+# ⚠ 本檔暫存 workflows-pending/：GitHub App 無 workflows 權限（2026-12-19
+# push .github/workflows 回 403），無法由 Muse 推入 .github/workflows/。
+# 藍批准部署時，須由藍在 GitHub 網頁版把本檔內容加到 main 的
+# .github/workflows/ 同名路徑，schedule 才會註冊。
+# ⚠ 觸發方式（重要）：GitHub Actions schedule 只註冊「預設分支 main」上的
+# workflow。本檔目前只在研究分支 feat/chips-shrinkage-direct-ridge，
+# 在藍批准把本檔加到 main 之前，schedule 不會自動跑（workflow_dispatch
+# 亦需 workflow 存在於預設分支才會出現在 UI/API 清單）。
+# 在此之前由本地 Muse cron 跑同一支 poller（shadow/intraday_poller.py
+# --loop，Fugle connector helper），records 由
+# shadow/sync_l1l4_records.py 同步回研究分支。
+# 本檔加到 main 後：schedule 每 5 分鐘觸發、checkout 研究分支跑 poller
+# --once、append-only commit 回研究分支。注意 Actions schedule 有延遲/
+# 掉版可能（尖峰時段），缺版不補造，計分時以實際落列為準。
+# 前置：當日 formal pred 列須已由 shadow-daily workflow commit 進
+# 研究分支 shadow/records/shadow_daily.jsonl；缺列時 poller 回報
+# no_formal_row 不落列。Secrets：FUGLE_API_KEY（既有，shadow-daily 共用）。
+on:
+  schedule:
+    # 09:00-13:30 Asia/Taipei = 01:00-05:30 UTC，週一至五
+    - cron: "*/5 1-5 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: intraday-invalidation-shadow
+  cancel-in-progress: false
+
+jobs:
+  poll-once:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: feat/chips-shrinkage-direct-ridge
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Poll Fugle IX0001 and append five-group shadow rows
+        env:
+          FUGLE_API_KEY: ${{ secrets.FUGLE_API_KEY }}
+        run: python shadow/intraday_poller.py --once
+      - name: Commit shadow rows (research branch only, append-only)
+        run: |
+          git config user.name "shadow-bot"
+          git config user.email "shadow-bot@users.noreply.github.com"
+          git add shadow/records/intraday_invalidation_shadow.jsonl
+          git diff --cached --quiet && echo "no new rows (guard/no-op)" || \
+            git commit -m "shadow(l1): intraday invalidation rows (append-only)" && git push
