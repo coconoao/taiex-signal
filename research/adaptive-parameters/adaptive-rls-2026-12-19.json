@@ -1,0 +1,102 @@
+{
+  "registration": "adaptive-rls-registration-2026-12-19.md",
+  "features": [
+    "ret1:SOX",
+    "ret1:TSM",
+    "ret1:VIX",
+    "ret1:US10Y",
+    "ret1:N225",
+    "ret1:KOSPI",
+    "ret1:USDTWD",
+    "local:ret1",
+    "local:mom5",
+    "local:dev20",
+    "local:vol10",
+    "chips:foreign_net_norm60",
+    "chips:foreign_net_streak",
+    "chips:trust_net_norm60",
+    "chips:trust_net_streak",
+    "margin:bal_chg5",
+    "margin:bal_dev60",
+    "margin:divergence5",
+    "margin:short_chg5",
+    "margin:ratio_dev60",
+    "futures:oi_z120",
+    "futures:oi_diff5_sd"
+  ],
+  "panel": "2018-08-01..2025-11-26 n=1781",
+  "primary_rls_hl250": {
+    "n_scored": 1281,
+    "base_periodic_mae_pct": 0.7288,
+    "rls_mae_pct": 0.7372,
+    "zero_mae_pct": 0.8491,
+    "mae_improvement_pct": -1.156,
+    "mae_improvement_ci95": [
+      -2.7515,
+      0.3143
+    ],
+    "da_base": 0.6815,
+    "da_rls": 0.6831,
+    "da_diff_pp": 0.156,
+    "half1_improvement_pct": -0.1165,
+    "half2_improvement_pct": -2.237,
+    "theta_norm_range": [
+      0.00591,
+      0.00884
+    ],
+    "mean_abs_dtheta": 0.000557
+  },
+  "verdict": {
+    "status": "NO-GO",
+    "gates": {
+      "mae>=+0.30%": false,
+      "ci_lower>0": false,
+      "da_diff>=-0.5pp": true,
+      "halves>=0": false
+    }
+  },
+  "diagnostics_not_selectable": {
+    "half_life_125": {
+      "n_scored": 1281,
+      "base_periodic_mae_pct": 0.7288,
+      "rls_mae_pct": 0.7523,
+      "zero_mae_pct": 0.8491,
+      "mae_improvement_pct": -3.2258,
+      "mae_improvement_ci95": [
+        -5.9525,
+        -0.6474
+      ],
+      "da_base": 0.6815,
+      "da_rls": 0.6768,
+      "da_diff_pp": -0.468,
+      "half1_improvement_pct": -1.2233,
+      "half2_improvement_pct": -5.3083,
+      "theta_norm_range": [
+        0.0054,
+        0.00962
+      ],
+      "mean_abs_dtheta": 0.001071
+    },
+    "half_life_500": {
+      "n_scored": 1281,
+      "base_periodic_mae_pct": 0.7288,
+      "rls_mae_pct": 0.7313,
+      "zero_mae_pct": 0.8491,
+      "mae_improvement_pct": -0.3451,
+      "mae_improvement_ci95": [
+        -1.2602,
+        0.4996
+      ],
+      "da_base": 0.6815,
+      "da_rls": 0.6799,
+      "da_diff_pp": -0.156,
+      "half1_improvement_pct": 0.2627,
+      "half2_improvement_pct": -0.977,
+      "theta_norm_range": [
+        0.00616,
+        0.00867
+      ],
+      "mean_abs_dtheta": 0.000348
+    }
+  }
+}

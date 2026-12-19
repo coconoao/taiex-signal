@@ -1,0 +1,93 @@
+{
+  "registration": "adaptive-hedge-registration-2026-12-19.md",
+  "primary_hedge_eta1": {
+    "n_scored": 1161,
+    "base_mae_pct": 0.6458,
+    "hedge_mae_pct": 0.6479,
+    "mae_improvement_pct": -0.3346,
+    "mae_improvement_ci95": [
+      -0.726,
+      0.1224
+    ],
+    "da_base": 0.7183,
+    "da_adapt": 0.7183,
+    "da_diff_pp": 0.0,
+    "half1_improvement_pct": -0.5641,
+    "half2_improvement_pct": -0.1137,
+    "strong_net_base_pct": 0.3649,
+    "strong_net_adapt_pct": 0.3649,
+    "strong_n": 465,
+    "final_weights": {
+      "0.5": 0.0,
+      "0.7": 0.0,
+      "0.85": 0.0683,
+      "1.0": 0.9317,
+      "1.15": 0.0
+    },
+    "mean_effective_gain": 0.9268
+  },
+  "verdict": {
+    "status": "NO-GO",
+    "gates": {
+      "mae>=+0.30%": false,
+      "ci_lower>0": false,
+      "da_diff>=-0.5pp": true,
+      "halves>=0": false,
+      "strong_net_not_worse": true
+    }
+  },
+  "diagnostics_not_selectable": {
+    "eta_0.5": {
+      "n_scored": 1161,
+      "base_mae_pct": 0.6458,
+      "hedge_mae_pct": 0.6477,
+      "mae_improvement_pct": -0.2915,
+      "mae_improvement_ci95": [
+        -0.7273,
+        0.2155
+      ],
+      "da_base": 0.7183,
+      "da_adapt": 0.7183,
+      "da_diff_pp": 0.0,
+      "half1_improvement_pct": -0.4854,
+      "half2_improvement_pct": -0.1049,
+      "strong_net_base_pct": 0.3649,
+      "strong_net_adapt_pct": 0.3649,
+      "strong_n": 465,
+      "final_weights": {
+        "0.5": 0.0,
+        "0.7": 0.0001,
+        "0.85": 0.213,
+        "1.0": 0.7867,
+        "1.15": 0.0002
+      },
+      "mean_effective_gain": 0.917
+    },
+    "eta_2.0": {
+      "n_scored": 1161,
+      "base_mae_pct": 0.6458,
+      "hedge_mae_pct": 0.6482,
+      "mae_improvement_pct": -0.3802,
+      "mae_improvement_ci95": [
+        -0.7484,
+        0.0351
+      ],
+      "da_base": 0.7183,
+      "da_adapt": 0.7183,
+      "da_diff_pp": 0.0,
+      "half1_improvement_pct": -0.6773,
+      "half2_improvement_pct": -0.0941,
+      "strong_net_base_pct": 0.3649,
+      "strong_net_adapt_pct": 0.3649,
+      "strong_n": 465,
+      "final_weights": {
+        "0.5": 0.0,
+        "0.7": 0.0,
+        "0.85": 0.0053,
+        "1.0": 0.9947,
+        "1.15": 0.0
+      },
+      "mean_effective_gain": 0.9383
+    }
+  }
+}
