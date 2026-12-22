@@ -1,23 +1,23 @@
 {
   "dataset": "twse_breadth",
-  "generated_at": "2026-12-22T06:43:56+08:00",
+  "generated_at": "2026-12-23T04:19:28+08:00",
   "run": {
-    "started_at": "2026-12-22T06:43:53+08:00",
+    "started_at": "2026-12-23T04:19:24+08:00",
     "requested_range": [
       "2018-01-01",
-      "2026-12-22"
+      "2026-12-23"
     ],
     "requests_made": 5,
-    "cache_hits": 2285,
+    "cache_hits": 2286,
     "delay_seconds": 0.35,
     "failures": []
   },
-  "rows": 2182,
+  "rows": 2183,
   "date_range": [
     "2018-01-02",
-    "2026-12-21"
+    "2026-12-22"
   ],
-  "trading_days_in_range_fmtqik": 2182,
+  "trading_days_in_range_fmtqik": 2183,
   "coverage_vs_fmtqik_trading_days": 1.0,
   "missing_dates": [],
   "null_counts": {
@@ -53,9 +53,9 @@
     "limit_exceeds_adv_dec_days": 0,
     "stock_universe_first_last_min_max": [
       906,
-      1091,
+      1092,
       906,
-      1091
+      1092
     ],
     "note": "股票宇宙 = 漲+跌+平+未成交+無比價，應隨上市家數緩升（2018 約 906 -> 2026 約 1,085）；跳變表示口徑變更需查 raw。"
   },
