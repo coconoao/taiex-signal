@@ -1,23 +1,21 @@
 {
   "mode": "night",
-  "started_at_cst": "2026-12-22T07:34:59+08:00",
-  "finished_at_cst": "2026-12-22T07:35:02+08:00",
+  "started_at_cst": "2026-12-22T11:22:34+08:00",
+  "finished_at_cst": "2026-12-22T11:22:37+08:00",
   "today_cst": "2026-12-22",
   "result": "ok",
   "datasets": {
     "tx_night": {
       "before": {
         "exists": true,
-        "rows": 2344,
-        "max_date": "2026-12-21",
+        "rows": 2345,
+        "max_date": "2026-12-22",
         "dup_dates": 0
       },
       "after": {
         "rows": 2345,
         "max_date": "2026-12-22",
-        "new_dates": [
-          "2026-12-22"
-        ],
+        "new_dates": [],
         "today_has_night": 1
       }
     }
