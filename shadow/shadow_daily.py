@@ -167,7 +167,7 @@ def main():
     mkt = mkt.sort_index()
     chips, margin, futures = load("chips.csv"), load("margin.csv"), load("futures.csv")
     panel = build_panel(mkt, chips, margin, futures)
-    assert panel.index[-1] == origin and panel["base"].iloc[-1] == mkt["TAIEX"].iloc[-2]
+    assert panel.index[-1] == origin and panel["base"].iloc[-1] == mkt["TAIEX"].dropna().iloc[-2], f"panel_last={panel.index[-1]} origin={origin} base={panel['base'].iloc[-1]} taiex_dropna_m2={mkt['TAIEX'].dropna().iloc[-2]}"
     Xf = full_features(panel)
     nan_report = origin_nan_report(Xf, {"market_history": mkt, "chips": chips,
                                         "margin": margin, "futures": futures})
