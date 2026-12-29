@@ -1,15 +1,15 @@
 {
   "mode": "postmarket",
-  "started_at_cst": "2026-12-30T05:08:42+08:00",
-  "finished_at_cst": "2026-12-30T05:09:14+08:00",
+  "started_at_cst": "2026-12-30T05:54:27+08:00",
+  "finished_at_cst": "2026-12-30T05:54:57+08:00",
   "today_cst": "2026-12-30",
   "result": "warn",
   "datasets": {
     "twse_breadth": {
       "before": {
         "exists": true,
-        "rows": 2186,
-        "max_date": "2026-12-28",
+        "rows": 2187,
+        "max_date": "2026-12-29",
         "dup_dates": 0
       },
       "after": {
@@ -24,8 +24,8 @@
     "taifex_basis_oi": {
       "before": {
         "exists": true,
-        "rows": 2432,
-        "max_date": "2026-12-28",
+        "rows": 2433,
+        "max_date": "2026-12-29",
         "dup_dates": 0
       },
       "after": {
