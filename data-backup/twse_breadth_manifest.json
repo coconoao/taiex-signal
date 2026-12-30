@@ -1,8 +1,8 @@
 {
   "dataset": "twse_breadth",
-  "generated_at": "2026-12-31T04:39:01+08:00",
+  "generated_at": "2026-12-31T05:37:35+08:00",
   "run": {
-    "started_at": "2026-12-31T04:38:58+08:00",
+    "started_at": "2026-12-31T05:37:30+08:00",
     "requested_range": [
       "2018-01-01",
       "2026-12-31"
