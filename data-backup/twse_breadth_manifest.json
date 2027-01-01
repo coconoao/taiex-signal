@@ -1,11 +1,11 @@
 {
   "dataset": "twse_breadth",
-  "generated_at": "2027-01-01T05:30:07+08:00",
+  "generated_at": "2027-01-02T05:14:50+08:00",
   "run": {
-    "started_at": "2027-01-01T05:30:03+08:00",
+    "started_at": "2027-01-02T05:14:46+08:00",
     "requested_range": [
       "2018-01-01",
-      "2027-01-01"
+      "2027-01-02"
     ],
     "requests_made": 5,
     "cache_hits": 2293,
